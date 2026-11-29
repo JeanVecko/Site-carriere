@@ -306,7 +306,7 @@ export default function AdminGreetings({
               <label className="adm-field">
                 <span>Adresse affichée</span>
                 <select value={link} onChange={(event) => setLink(event.target.value)}>
-                  {["www.carrieresrdc.com", "www.carrieresrdc.com/offres", "www.carrieresrdc.com/recruteurs", "www.carrieresrdc.com/alertes", "www.carrieresrdc.com/appels-offres", "www.carrieresrdc.com/conseils"].map((value) => (
+                  {["www.carrieresrdc.com", "www.carrieresrdc.com/offres", "www.carrieresrdc.com/recruteurs", "www.carrieresrdc.com/alertes", "www.carrieresrdc.com/appels-offres", "www.carrieresrdc.com/annonces", "www.carrieresrdc.com/conseils"].map((value) => (
                     <option key={value}>{value}</option>
                   ))}
                 </select>

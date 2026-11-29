@@ -189,7 +189,7 @@ export function roundedCount(count: number): string {
 
 /* ---------- Promotion de Carrières RDC (une affiche par jour sur les réseaux) ---------- */
 
-export type PromoTheme = "offres" | "candidats" | "recruteurs" | "partenaires" | "alertes" | "appels" | "conseils" | "reseaux";
+export type PromoTheme = "offres" | "candidats" | "recruteurs" | "partenaires" | "formations" | "alertes" | "appels" | "conseils" | "reseaux";
 export type PromoOffer = { title: string; company: string; location?: string };
 export type PromoText = { title: string; eyebrow: string; decor: string; messages: string[]; points: string[]; cta: string; url: string; caption: string };
 
@@ -198,6 +198,7 @@ export const PROMO_THEMES: Array<{ id: PromoTheme; label: string }> = [
   { id: "candidats", label: "Candidats" },
   { id: "recruteurs", label: "Recruteurs" },
   { id: "partenaires", label: "Devenir partenaire" },
+  { id: "formations", label: "Centres de formation" },
   { id: "alertes", label: "Alertes e-mail" },
   { id: "appels", label: "Appels d’offres" },
   { id: "conseils", label: "Conseils carrière" },
@@ -205,13 +206,16 @@ export const PROMO_THEMES: Array<{ id: PromoTheme; label: string }> = [
 ];
 
 // Thème proposé selon le jour, pour varier les publications d'une semaine à l'autre ;
-// le jeudi alterne d'une semaine sur l'autre entre « Conseils carrière » et « Devenir partenaire ».
+// le mercredi alterne entre « Alertes e-mail » et « Centres de formation », le jeudi entre « Conseils carrière »
+// et « Devenir partenaire ».
 const WEEK_PLAN: PromoTheme[] = ["reseaux", "offres", "recruteurs", "alertes", "conseils", "appels", "candidats"];
 export function suggestPromoTheme(date: Date): PromoTheme {
   const theme = WEEK_PLAN[date.getDay()];
-  if (theme !== "conseils") return theme;
   const week = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / (7 * 86400000));
-  return week % 2 ? "partenaires" : "conseils";
+  // Semaines opposées : jamais « Centres de formation » et « Devenir partenaire » la même semaine.
+  if (theme === "alertes") return week % 2 ? "alertes" : "formations";
+  if (theme === "conseils") return week % 2 ? "partenaires" : "conseils";
+  return theme;
 }
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trim()}…` : text);
@@ -417,6 +421,37 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
           }\n\nÉcrivez-nous pour en parler :\n${contactLines}`,
           "www.carrieresrdc.com/recruteurs",
           "#Partenariat #Recrutement #EmploiRDC #RDC",
+        ),
+      };
+    case "formations":
+      return {
+        title: "Vous organisez des formations ?",
+        eyebrow: "Centres de formation · Écoles · Formateurs",
+        decor: "FORMATION",
+        messages: [
+          "Faites-les connaître aux jeunes et aux professionnels de toute la RDC.",
+          "Remplissez vos sessions grâce à Carrières RDC.",
+          "",
+        ],
+        points: [
+          ...(launch ? ["Publication offerte jusqu’au 31 décembre 2026"] : []),
+          "Vue par des candidats qui veulent progresser",
+          "Relayée sur Facebook, WhatsApp et TikTok",
+          "Bilan des vues et des inscriptions",
+        ],
+        cta: "Publiez votre formation sur",
+        url: "www.carrieresrdc.com/recruteurs",
+        caption: finish(
+          `${pick(
+            [
+              "🎓 VOUS AVEZ DES FORMATIONS À PUBLIER ? Faites-nous confiance.\n\nCentres de formation, écoles, formateurs, cabinets : Carrières RDC publie vos formations, séminaires et ateliers auprès des jeunes diplômés et des professionnels qui veulent progresser, partout en RDC.",
+              "🎓 REMPLISSEZ VOS SESSIONS DE FORMATION.\n\nChaque jour, des chercheurs d’emploi et des professionnels viennent sur Carrières RDC pour trouver une opportunité. Beaucoup cherchent aussi une formation pour se démarquer : montrez-leur la vôtre.",
+              "🎓 UNE FORMATION, UN SÉMINAIRE, UN ATELIER À ANNONCER ?\n\nInformatique, gestion, langues, comptabilité, santé, entrepreneuriat… Publiez-la sur Carrières RDC avec ses dates, son lieu, son prix et le lien d’inscription : nous la partageons sur nos réseaux.",
+            ],
+            week,
+          )}\n\n${freeLine}✅ Publiée dans nos annonces « Formation »\n✅ Relayée sur Facebook, WhatsApp et TikTok\n✅ Bilan des vues et des clics « S’inscrire »\n\nEnvoyez-nous le programme de votre formation, nous nous occupons du reste 🤝\n\n${contactLines}`,
+          "Publiez votre formation : www.carrieresrdc.com/recruteurs",
+          "#Formation #RenforcementDesCapacites #EmploiRDC #RDC",
         ),
       };
     case "alertes":
