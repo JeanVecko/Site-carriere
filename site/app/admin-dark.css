@@ -246,6 +246,17 @@ html[data-theme="dark"] .adm-partner-docs a:hover {
 html[data-theme="dark"] .adm-partner-notes li {
     border-left: 3px solid #736026
 }
+html[data-theme="dark"] .adm-bulk {
+    background: #3f1b12;
+    border-bottom: 1px solid #733526
+}
+html[data-theme="dark"] .adm-bulk-icon {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-bulk.is-done {
+    background: #143e23;
+    border-bottom-color: #2b6e43
+}
 html[data-theme="dark"] .adm-topbar {
     background: linear-gradient(100deg, #121f38 0%, #14243d 45%, #13253e 100%);
     border-bottom: 3px solid #736026

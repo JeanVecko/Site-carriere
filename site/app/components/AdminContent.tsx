@@ -629,6 +629,15 @@ function Dashboard() {
             announcements={announcements}
             loading={loading}
             onDelete={deleteAnnouncement}
+            onBulkDeleted={(ids, failed) => {
+              setAnnouncements((list) => list.filter((entry) => !ids.has(String(entry.id))));
+              if (ids.size) refreshPublicSite();
+              setToast(
+                failed
+                  ? { type: "error", text: `${ids.size} offre${ids.size > 1 ? "s" : ""} supprimée${ids.size > 1 ? "s" : ""}, ${failed} n’ont pas pu l’être. Réessayez.` }
+                  : { type: "success", text: `${ids.size} offre${ids.size > 1 ? "s expirées supprimées" : " expirée supprimée"}.` }
+              );
+            }}
             onExtend={setExtending}
             onShare={setSharing}
             onSendReport={sendReport}
@@ -1133,6 +1142,7 @@ function OffersTable({
   announcements,
   loading,
   onDelete,
+  onBulkDeleted,
   onExtend,
   onShare,
   onSendReport,
@@ -1145,6 +1155,7 @@ function OffersTable({
   announcements: Announcement[];
   loading: boolean;
   onDelete: (item: Announcement) => void;
+  onBulkDeleted: (ids: Set<string>, failed: number) => void;
   onExtend: (item: Announcement) => void;
   onShare: (item: Announcement) => void;
   onSendReport: (item: Announcement) => void;
@@ -1162,6 +1173,51 @@ function OffersTable({
     if (mode === "expired" && filter !== "all" && offerStatus(item) !== filter) return false;
     return decodeEntities(`${item.title} ${item.company} ${item.location} ${item.category}`).toLowerCase().includes(needle);
   });
+
+  // « Tout supprimer » (offres expirées) : les lignes affichées disparaissent une à une, avec une barre de progression.
+  const [removing, setRemoving] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const [finished, setFinished] = useState<number | null>(null);
+  const narrowed = Boolean(needle) || filter !== "all";
+
+  async function deleteAll() {
+    const targets = rows;
+    const count = targets.length;
+    if (!count) return;
+    const plural = count > 1;
+    const ok = await confirmDialog({
+      tone: "danger",
+      title: narrowed ? `Supprimer ces ${count} offre${plural ? "s" : ""} ?` : `Supprimer les ${count} offre${plural ? "s" : ""} expirée${plural ? "s" : ""} ?`,
+      message: `${plural ? "Elles seront supprimées" : "Elle sera supprimée"} définitivement, avec ${plural ? "leurs" : "ses"} statistiques. Cette action est irréversible. Les offres en ligne ne sont pas touchées.`,
+      confirmLabel: plural ? `Supprimer les ${count}` : "Supprimer",
+    });
+    if (!ok) return;
+    setFinished(null);
+    setBulk({ done: 0, total: count });
+    const gone = new Set<string>();
+    let failed = 0;
+    const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    // Par groupes de 3 : chaque ligne s'efface pendant que sa suppression part au serveur.
+    for (let index = 0; index < count; index += 3) {
+      const group = targets.slice(index, index + 3);
+      const ids = group.map((item) => String(item.id));
+      setRemoving((current) => new Set([...current, ...ids]));
+      const results = await Promise.all([
+        Promise.allSettled(group.map((item) => apiRequest(`/announcements/${item.id}`, { method: "DELETE", headers: adminHeaders() }))),
+        wait(460),
+      ]).then(([settled]) => settled);
+      results.forEach((result, position) => (result.status === "fulfilled" ? gone.add(ids[position]) : (failed += 1)));
+      setRemoving((current) => new Set([...current].filter((id) => !ids.includes(id) || gone.has(id))));
+      setBulk({ done: Math.min(count, index + group.length), total: count });
+    }
+    onBulkDeleted(gone, failed);
+    setRemoving(new Set());
+    setBulk(null);
+    if (gone.size) {
+      setFinished(gone.size);
+      window.setTimeout(() => setFinished(null), 2600);
+    }
+  }
 
   return (
     <section className="adm-card adm-card-flush">
@@ -1182,6 +1238,11 @@ function OffersTable({
             aria-label="Rechercher une offre"
           />
         </label>
+        {mode === "expired" && rows.length > 0 && (
+          <button type="button" className="adm-btn adm-btn-danger-ghost adm-bulk-btn" onClick={() => void deleteAll()} disabled={Boolean(bulk)}>
+            <Trash2 size={16} /> {narrowed ? `Supprimer ces ${rows.length}` : "Tout supprimer"}
+          </button>
+        )}
         {mode === "expired" && (
           <div className="adm-segmented" role="group" aria-label="Filtrer">
             {(
@@ -1198,13 +1259,28 @@ function OffersTable({
           </div>
         )}
       </div>
+      {bulk && (
+        <div className="adm-bulk" role="status" aria-live="polite">
+          <span className="adm-bulk-icon"><Trash2 size={18} /></span>
+          <div>
+            <strong>Suppression en cours… {bulk.done} / {bulk.total}</strong>
+            <span className="adm-bulk-bar"><i style={{ width: `${Math.round((bulk.done / bulk.total) * 100)}%` }} /></span>
+          </div>
+        </div>
+      )}
+      {finished !== null && !bulk && (
+        <div className="adm-bulk is-done" role="status">
+          <span className="adm-bulk-icon"><CircleCheck size={20} /></span>
+          <strong>{finished} offre{finished > 1 ? "s supprimées" : " supprimée"}. La liste est propre !</strong>
+        </div>
+      )}
       {loading && announcements.length === 0 ? (
         <EmptyState text="Chargement…" />
       ) : rows.length === 0 ? (
         <EmptyState text={mode === "expired" ? "Aucune offre expirée." : "Aucune offre ne correspond."} />
       ) : (
         <div className="adm-table-wrap">
-          <table className="adm-table">
+          <table className={`adm-table${bulk ? " is-bulk" : ""}`}>
             <thead>
               <tr>
                 <th>Offre</th>
@@ -1220,7 +1296,7 @@ function OffersTable({
               {rows.map((item) => {
                 const status = offerStatus(item);
                 return (
-                  <tr key={String(item.id)}>
+                  <tr key={String(item.id)} className={removing.has(String(item.id)) ? "is-removing" : undefined}>
                     <td>
                       <strong>{decodeEntities(item.title)}</strong>
                       <span>

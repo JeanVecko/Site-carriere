@@ -470,3 +470,39 @@
 /* Menu latéral : défile lui-même quand la fenêtre est moins haute que lui (bouton Déconnexion toujours accessible). */
 .adm-sidebar { overflow-y: auto; scrollbar-color: rgba(255, 255, 255, .25) transparent; scrollbar-width: thin; }
 @media (max-width: 860px) { .adm-sidebar { overflow-y: visible; } }
+
+/* ===================== Offres expirées : « Tout supprimer » animé ===================== */
+.adm-bulk-btn svg { transform-origin: 50% 20%; }
+.adm-bulk-btn:hover:not(:disabled) svg { animation: adm-trash-wiggle .5s ease; }
+.adm-table.is-bulk { pointer-events: none; }
+.adm-table tr.is-removing { animation: adm-row-out .46s cubic-bezier(.4, 0, .2, 1) forwards; }
+.adm-table tr.is-removing td { background: rgba(194, 65, 45, .08); }
+.adm-bulk { align-items: center; animation: adm-bulk-in .3s ease both; background: #fdf1ee; border-bottom: 1px solid #f1d3cc; display: flex; gap: 14px; padding: 12px 18px; }
+.adm-bulk > div { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
+.adm-bulk strong { color: var(--adm-danger); font-size: 14px; }
+.adm-bulk-icon { align-items: center; background: #fff; border-radius: 50%; box-shadow: 0 2px 8px rgba(194, 65, 45, .2); color: var(--adm-danger); display: inline-flex; flex-shrink: 0; height: 38px; justify-content: center; width: 38px; }
+.adm-bulk:not(.is-done) .adm-bulk-icon svg { animation: adm-trash-wiggle .9s ease-in-out infinite; transform-origin: 50% 20%; }
+.adm-bulk-bar { background: rgba(194, 65, 45, .15); border-radius: 999px; display: block; height: 6px; overflow: hidden; }
+.adm-bulk-bar i { background: linear-gradient(90deg, #e0583f, #c2412d); border-radius: 999px; display: block; height: 100%; transition: width .4s ease; }
+.adm-bulk.is-done { background: #e3f6ea; border-bottom-color: #bfe6cd; }
+.adm-bulk.is-done strong { color: var(--adm-success); }
+.adm-bulk.is-done .adm-bulk-icon { animation: adm-check-pop .55s cubic-bezier(.34, 1.56, .64, 1) both; box-shadow: 0 2px 10px rgba(31, 138, 76, .25); color: var(--adm-success); }
+@keyframes adm-row-out {
+  0% { opacity: 1; transform: translateX(0); }
+  35% { opacity: 1; transform: translateX(-6px); }
+  100% { opacity: 0; transform: translateX(48px); }
+}
+@keyframes adm-trash-wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-12deg); }
+  50% { transform: rotate(10deg); }
+  75% { transform: rotate(-6deg); }
+}
+@keyframes adm-bulk-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes adm-check-pop { 0% { transform: scale(.3); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .adm-table tr.is-removing, .adm-bulk, .adm-bulk-icon, .adm-bulk-icon svg, .adm-bulk-btn svg { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+html[data-theme="dark"] .adm-bulk { background: #2a1416; border-bottom-color: #5a2a2a; }
+html[data-theme="dark"] .adm-bulk-icon { background: #121f38; }
+html[data-theme="dark"] .adm-bulk.is-done { background: #133524; border-bottom-color: #1f5a3a; }
