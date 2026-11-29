@@ -30,16 +30,26 @@ import { copyDialog } from "./Dialogs";
 // Aperçu en direct, texte modifiable, image PNG.
 type Mode = "voeux" | "promo";
 
-export default function AdminGreetings({ openOffers, offers = [] }: { openOffers: number; offers?: PromoOffer[] }) {
+export default function AdminGreetings({
+  openOffers,
+  offers = [],
+  preset = null,
+}: {
+  openOffers: number;
+  offers?: PromoOffer[];
+  // Ouverture depuis le calendrier des publications : mode, jour et thème (ou occasion) déjà choisis.
+  preset?: { mode: Mode; date: string; key: string } | null;
+}) {
   const shortcuts = useMemo(() => upcomingDates(), []);
-  const [mode, setMode] = useState<Mode>("voeux");
+  const [mode, setMode] = useState<Mode>(preset?.mode || "voeux");
   // Par défaut : l’affiche de demain (le dimanche, celle du lundi).
   const [date, setDate] = useState(() => {
+    if (preset?.date) return preset.date;
     const today = new Date();
     return dayValue(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
   });
-  const [occasion, setOccasion] = useState<Occasion>(() => suggestOccasion(parseDay(date)));
-  const [theme, setTheme] = useState<PromoTheme>(() => suggestPromoTheme(parseDay(date)));
+  const [occasion, setOccasion] = useState<Occasion>(() => (preset?.mode === "voeux" ? (preset.key as Occasion) : suggestOccasion(parseDay(date))));
+  const [theme, setTheme] = useState<PromoTheme>(() => (preset?.mode === "promo" ? (preset.key as PromoTheme) : suggestPromoTheme(parseDay(date))));
   const textFor = (nextMode: Mode, key: Occasion | PromoTheme, day: string) =>
     nextMode === "voeux" ? (() => { const text = greetingText(key as Occasion, parseDay(day)); return { ...text, caption: greetingCaption(text.caption), points: [] as string[], cta: "", url: "" }; })() : promoText(key as PromoTheme, parseDay(day), offers, openOffers);
   const base = useMemo(() => textFor(mode, mode === "voeux" ? occasion : theme, date), [mode, occasion, theme, date]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -308,6 +308,20 @@ async function migrateDatabase() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await rawQuery('CREATE INDEX IF NOT EXISTS partner_notes_partner_idx ON partner_notes (partner_id, created_at DESC)');
+  // Calendrier des publications sur les réseaux (admin seulement) : ce qui est prévu chaque jour et où c'est publié.
+  await rawQuery(`CREATE TABLE IF NOT EXISTS social_posts (
+    id BIGSERIAL PRIMARY KEY,
+    day DATE NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'autre',
+    title TEXT NOT NULL,
+    theme TEXT NOT NULL DEFAULT '',
+    announcement_id BIGINT REFERENCES announcements(id) ON DELETE SET NULL,
+    channels JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await rawQuery('CREATE INDEX IF NOT EXISTS social_posts_day_idx ON social_posts (day)');
+  await rawQuery('CREATE INDEX IF NOT EXISTS social_posts_offer_idx ON social_posts (announcement_id)');
   await rawQuery("ALTER TABLE announcements ADD COLUMN IF NOT EXISTS organization_id BIGINT REFERENCES organizations(id) ON DELETE CASCADE");
   await rawQuery("ALTER TABLE users ADD COLUMN IF NOT EXISTS organization_id BIGINT REFERENCES organizations(id) ON DELETE SET NULL");
   await rawQuery("ALTER TABLE users ADD COLUMN IF NOT EXISTS organization_role TEXT NOT NULL DEFAULT 'member'");
@@ -3003,6 +3017,110 @@ app.get('/api/admin/partners/:id/report', requireAdmin, safe(async (request, res
     },
     offers: rows,
   });
+}));
+
+/* ===================== Calendrier des publications (administrateur seulement) =====================
+   Suivi de ce qui est publié sur Facebook, WhatsApp et TikTok. Rien n'est publié automatiquement. */
+
+const SOCIAL_CHANNELS = ['facebook', 'whatsapp', 'tiktok'];
+const SOCIAL_KINDS = ['promo', 'voeux', 'offre', 'autre'];
+const SOCIAL_COLUMNS = `sp.id, to_char(sp.day, 'YYYY-MM-DD') AS day, sp.kind, sp.title, sp.theme, sp.announcement_id, sp.channels, sp.created_at,
+  a.slug AS offer_slug, a.title AS offer_title, a.category AS offer_category`;
+
+function socialChannels(value) {
+  const channels = {};
+  if (value && typeof value === 'object') {
+    for (const channel of SOCIAL_CHANNELS) {
+      if (value[channel]) channels[channel] = typeof value[channel] === 'string' && !Number.isNaN(Date.parse(value[channel])) ? value[channel] : new Date().toISOString();
+    }
+  }
+  return channels;
+}
+
+async function socialPost(id) {
+  if (!/^\d+$/.test(String(id))) return null;
+  return (await pool.query(`SELECT ${SOCIAL_COLUMNS} FROM social_posts sp LEFT JOIN announcements a ON a.id = sp.announcement_id WHERE sp.id = $1`, [id])).rows[0] || null;
+}
+
+// Publications d'une période (une semaine en général) et liste des offres déjà partagées au moins une fois.
+app.get('/api/admin/social', requireAdmin, safe(async (request, response) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const from = isDay(clean(request.query.from)) ? clean(request.query.from) : today;
+  const to = isDay(clean(request.query.to)) && clean(request.query.to) >= from ? clean(request.query.to) : from;
+  const [posts, shared] = await Promise.all([
+    pool.query(
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts sp LEFT JOIN announcements a ON a.id = sp.announcement_id
+       WHERE sp.day BETWEEN $1::date AND $2::date ORDER BY sp.day, sp.created_at, sp.id`,
+      [from, to]
+    ),
+    pool.query("SELECT DISTINCT announcement_id FROM social_posts WHERE announcement_id IS NOT NULL AND channels <> '{}'::jsonb"),
+  ]);
+  response.json({ from, to, posts: posts.rows, shared_offer_ids: shared.rows.map((row) => String(row.announcement_id)) });
+}));
+
+app.post('/api/admin/social', requireAdmin, safe(async (request, response) => {
+  const day = clean(request.body.day);
+  const title = clean(request.body.title).replace(/\s+/g, ' ').slice(0, 160);
+  const kind = SOCIAL_KINDS.includes(request.body.kind) ? request.body.kind : 'autre';
+  const theme = clean(request.body.theme).slice(0, 40);
+  const announcementId = /^\d+$/.test(String(request.body.announcement_id || '')) ? Number(request.body.announcement_id) : null;
+  if (!isDay(day)) return response.status(400).json({ error: 'Date invalide.' });
+  if (!title) return response.status(400).json({ error: 'Indiquez ce qui sera publié.' });
+  if (announcementId && !(await pool.query('SELECT 1 FROM announcements WHERE id = $1', [announcementId])).rows[0]) {
+    return response.status(404).json({ error: 'Offre introuvable.' });
+  }
+  const result = await pool.query(
+    'INSERT INTO social_posts (day, kind, title, theme, announcement_id, channels) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+    [day, kind, title, theme, announcementId, JSON.stringify(socialChannels(request.body.channels))]
+  );
+  response.status(201).json(await socialPost(result.rows[0].id));
+}));
+
+// Cocher / décocher un réseau, renommer ou déplacer une publication.
+app.patch('/api/admin/social/:id', requireAdmin, safe(async (request, response) => {
+  const current = await socialPost(request.params.id);
+  if (!current) return response.status(404).json({ error: 'Publication introuvable.' });
+  const title = request.body.title === undefined ? current.title : clean(request.body.title).replace(/\s+/g, ' ').slice(0, 160);
+  const day = request.body.day === undefined ? current.day : clean(request.body.day);
+  if (!title) return response.status(400).json({ error: 'Indiquez ce qui sera publié.' });
+  if (!isDay(day)) return response.status(400).json({ error: 'Date invalide.' });
+  const channels = request.body.channels === undefined ? current.channels : socialChannels(request.body.channels);
+  await pool.query('UPDATE social_posts SET title = $2, day = $3, channels = $4, updated_at = NOW() WHERE id = $1', [current.id, title, day, JSON.stringify(channels)]);
+  response.json(await socialPost(current.id));
+}));
+
+app.delete('/api/admin/social/:id', requireAdmin, safe(async (request, response) => {
+  const result = await pool.query('DELETE FROM social_posts WHERE id = $1 RETURNING id', [/^\d+$/.test(request.params.id) ? request.params.id : 0]);
+  if (!result.rows[0]) return response.status(404).json({ error: 'Publication introuvable.' });
+  response.json({ deleted: true });
+}));
+
+// Bilan d'un mois : publications faites par réseau, et visites / clics « Postuler » venus de chaque réseau.
+app.get('/api/admin/social/stats', requireAdmin, safe(async (request, response) => {
+  await flushCounters().catch(() => {});
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(clean(request.query.month)) ? clean(request.query.month) : new Date().toISOString().slice(0, 7);
+  const from = `${month}-01`;
+  const [posts, visits] = await Promise.all([
+    pool.query(
+      `SELECT channel, COUNT(*)::int AS posts FROM social_posts, jsonb_object_keys(channels) AS channel
+       WHERE day >= $1::date AND day < ($1::date + INTERVAL '1 month') GROUP BY channel`,
+      [from]
+    ),
+    pool.query(
+      `SELECT source, COUNT(*) FILTER (WHERE kind = 'view')::int AS views, COUNT(*) FILTER (WHERE kind = 'apply')::int AS applies
+       FROM announcement_events
+       WHERE source = ANY($2::text[]) AND (created_at AT TIME ZONE 'Africa/Kinshasa') >= $1::date
+         AND (created_at AT TIME ZONE 'Africa/Kinshasa') < ($1::date + INTERVAL '1 month')
+       GROUP BY source`,
+      [from, SOCIAL_CHANNELS]
+    ),
+  ]);
+  const rows = SOCIAL_CHANNELS.map((channel) => {
+    const post = posts.rows.find((row) => row.channel === channel);
+    const visit = visits.rows.find((row) => row.source === channel);
+    return { channel, posts: post?.posts || 0, views: visit?.views || 0, applies: visit?.applies || 0 };
+  });
+  response.json({ month, channels: rows });
 }));
 
 app.use((error, request, response, _next) => {

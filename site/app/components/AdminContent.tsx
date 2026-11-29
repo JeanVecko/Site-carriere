@@ -36,6 +36,7 @@ import {
   PartyPopper,
   BookOpenText,
   Handshake,
+  CalendarDays,
 } from "lucide-react";
 import {
   Announcement,
@@ -60,6 +61,7 @@ import AdminShareKit from "./AdminShareKit";
 import AdminGreetings from "./AdminGreetings";
 import AdminArticles from "./AdminArticles";
 import AdminPartners from "./AdminPartners";
+import AdminSocial, { PosterPreset, SocialToday } from "./AdminSocial";
 import { AdminThemeButton } from "./ThemeToggle";
 import { filesToMedia } from "../lib/media";
 import { confirmDialog } from "./Dialogs";
@@ -67,7 +69,7 @@ import { confirmDialog } from "./Dialogs";
 const TOKEN_KEY = "carrieres-admin-token";
 const AUTH_EVENT = "carrieres-admin-auth";
 
-type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "messages";
+type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "social" | "messages";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
@@ -79,6 +81,7 @@ const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard
   { id: "partners", label: "Partenaires", icon: Handshake },
   { id: "articles", label: "Conseils", icon: BookOpenText },
   { id: "greetings", label: "Souhaits", icon: PartyPopper },
+  { id: "social", label: "Publications", icon: CalendarDays },
   { id: "messages", label: "Messages", icon: Inbox },
 ];
 
@@ -95,6 +98,7 @@ const SECTION_HASHES: Record<Section, string> = {
   partners: "partenaires",
   articles: "conseils",
   greetings: "souhaits",
+  social: "publications",
   messages: "messages",
 };
 const SCROLL_KEY = "carrieres-admin-scroll";
@@ -257,6 +261,8 @@ function Dashboard() {
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [extending, setExtending] = useState<Announcement | null>(null);
   const [sharing, setSharing] = useState<Announcement | null>(null);
+  // Affiche demandée depuis le calendrier des publications : Souhaits s'ouvre sur ce jour et ce thème.
+  const [posterPreset, setPosterPreset] = useState<PosterPreset | null>(null);
   const [featuring, setFeaturing] = useState<Announcement | null>(null);
   const [editing, setEditing] = useState<Announcement | null>(null);
   // Offres préparées par les recruteurs, et celle en cours de vérification dans le formulaire de publication.
@@ -679,8 +685,22 @@ function Dashboard() {
         )}
         {section === "partners" && <AdminPartners organizations={recruiters.map((item) => ({ id: item.id, name: item.name }))} setToast={setToast} />}
         {section === "articles" && <AdminArticles setToast={setToast} />}
+        {section === "social" && (
+          <AdminSocial
+            announcements={announcements}
+            onShare={setSharing}
+            onCreatePoster={(preset) => {
+              setPosterPreset(preset);
+              setSection("greetings");
+              window.scrollTo({ top: 0 });
+            }}
+            setToast={setToast}
+          />
+        )}
         {section === "greetings" && (
           <AdminGreetings
+            key={posterPreset ? `${posterPreset.mode}-${posterPreset.date}-${posterPreset.key}` : "souhaits"}
+            preset={posterPreset}
             openOffers={announcements.filter((item) => !item.hidden && !item.filled_at && !isExpired(item)).length}
             offers={announcements
               .filter((item) => !item.hidden && !item.filled_at && !isExpired(item))
@@ -773,6 +793,8 @@ function DashboardHome({
           </article>
         ))}
       </section>
+
+      <SocialToday onOpen={() => goTo("social")} />
 
       <div className="adm-grid-chart">
         <section className="adm-card">

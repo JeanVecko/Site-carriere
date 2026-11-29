@@ -506,3 +506,94 @@
 html[data-theme="dark"] .adm-bulk { background: #2a1416; border-bottom-color: #5a2a2a; }
 html[data-theme="dark"] .adm-bulk-icon { background: #121f38; }
 html[data-theme="dark"] .adm-bulk.is-done { background: #133524; border-bottom-color: #1f5a3a; }
+
+/* ===================== Calendrier des publications ===================== */
+.adm-social { display: flex; flex-direction: column; gap: 20px; }
+.adm-social h2 svg { color: #d9a400; margin-right: 4px; vertical-align: -2px; }
+.adm-social-nav { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 14px; }
+.adm-social-nav strong { color: var(--adm-text); font-size: 14px; }
+.adm-social-add { align-items: flex-end; background: #f6f8fc; border: 1px solid var(--adm-border); border-radius: 12px; display: grid; gap: 12px; grid-template-columns: 170px 150px minmax(0, 1fr) auto; margin-bottom: 14px; padding: 14px; }
+.adm-social-add-actions { display: flex; gap: 8px; }
+.adm-social-week { display: grid; gap: 10px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.adm-social-day { background: #f6f8fc; border: 1px solid var(--adm-border); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 170px; min-width: 0; padding: 10px; }
+.adm-social-day > header { align-items: baseline; display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+.adm-social-day > header strong { color: var(--adm-text); font-size: 13px; }
+.adm-social-day > header em { background: #d9a400; border-radius: 999px; color: #06214a; font-size: 10.5px; font-style: normal; font-weight: 800; padding: 1px 7px; }
+.adm-social-day.is-today { background: #fffaf0; border-color: #f0d27a; box-shadow: 0 0 0 3px rgba(217, 164, 0, .12); }
+.adm-social-day.is-past { opacity: .78; }
+.adm-social-day.is-past:not(:has(.adm-social-post)) { min-height: 0; }
+.adm-social-day.is-past:not(:has(.adm-social-post)) .adm-social-empty { margin: 0; text-align: left; }
+.adm-social-empty { color: var(--adm-muted); font-size: 12px; margin: auto 0; text-align: center; }
+.adm-social-post { animation: adm-bulk-in .25s ease both; background: var(--adm-card); border: 1px solid var(--adm-border); border-left: 3px solid #8391a7; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.adm-social-post.is-promo { border-left-color: #d9a400; }
+.adm-social-post.is-voeux { border-left-color: #8b5cf6; }
+.adm-social-post.is-offre { border-left-color: #2a78d6; }
+.adm-social-post.is-done { border-color: #bfe6cd; border-left-color: #1f8a4c; }
+.adm-social-post-head { align-items: center; display: flex; justify-content: space-between; }
+.adm-social-post-head span { color: var(--adm-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.adm-social-remove { background: none; border: 0; border-radius: 6px; color: #9aa7bb; cursor: pointer; display: inline-flex; padding: 2px; }
+.adm-social-remove:hover { color: var(--adm-danger); }
+.adm-social-post p { color: var(--adm-text); font-size: 12.5px; font-weight: 600; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+.adm-social-post p a { color: inherit; text-decoration: none; }
+.adm-social-post p a:hover { text-decoration: underline; }
+.adm-social-channels { display: flex; flex-wrap: wrap; gap: 4px; }
+.adm-social-channels button { align-items: center; background: #f4f7fb; border: 1px solid #dbe3ee; border-radius: 999px; color: var(--adm-muted); cursor: pointer; display: inline-flex; font: inherit; font-size: 10.5px; font-weight: 700; gap: 3px; padding: 2px 7px; transition: background .15s, border-color .15s, color .15s, transform .12s; }
+.adm-social-channels button:hover { border-color: #9aa7bb; }
+.adm-social-channels button:active { transform: scale(.94); }
+.adm-social-channels button.is-on { color: #fff; }
+.adm-social-channels button.is-on svg { animation: adm-check-pop .35s cubic-bezier(.34, 1.56, .64, 1) both; }
+.adm-social-channels button.is-facebook.is-on { background: #1877f2; border-color: #1877f2; }
+.adm-social-channels button.is-whatsapp.is-on { background: #1faa59; border-color: #1faa59; }
+.adm-social-channels button.is-tiktok.is-on { background: #111827; border-color: #111827; }
+.adm-social-poster, .adm-social-suggest button { align-items: center; align-self: flex-start; background: none; border: 0; color: var(--adm-primary-2); cursor: pointer; display: inline-flex; font: inherit; font-size: 11.5px; font-weight: 700; gap: 4px; padding: 0; }
+.adm-social-poster:hover, .adm-social-suggest button:hover { text-decoration: underline; }
+.adm-social-suggest { border: 1px dashed #c5cfdc; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; }
+.adm-social-suggest > span { align-items: center; color: var(--adm-muted); display: flex; font-size: 11.5px; font-weight: 600; gap: 5px; line-height: 1.3; }
+.adm-social-suggest > span svg { color: #d9a400; flex-shrink: 0; }
+.adm-social-suggest > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.adm-social-count { background: #d9a400; border-radius: 999px; color: #06214a; font-size: 12px; font-weight: 800; margin-left: 6px; padding: 1px 8px; }
+.adm-social-offers { list-style: none; margin: 10px 0; padding: 0; }
+.adm-social-offers li { align-items: center; border-top: 1px solid var(--adm-border); display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; padding: 10px 0; }
+.adm-social-offers li:first-child { border-top: 0; }
+.adm-social-offers li > div:first-child { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 200px; }
+.adm-social-offers strong { color: var(--adm-text); font-size: 13.5px; }
+.adm-social-offers small { color: var(--adm-muted); font-size: 12px; }
+.adm-social-offer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-social-offer-actions .adm-btn { font-size: 12.5px; padding: 6px 10px; }
+.adm-social-month { border: 1px solid #cfd8e3; border-radius: 8px; color: var(--adm-text); font: inherit; font-size: 13px; padding: 5px 8px; }
+.adm-social-stats { border-collapse: collapse; font-size: 13.5px; width: 100%; }
+.adm-social-stats th { border-bottom: 1px solid var(--adm-border); color: var(--adm-muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 6px 0; text-align: left; text-transform: uppercase; }
+.adm-social-stats td { border-bottom: 1px solid var(--adm-border); color: var(--adm-text); padding: 10px 0; }
+.adm-social-stats th + th, .adm-social-stats td + td { text-align: right; }
+.adm-social-dot { border-radius: 50%; display: inline-block; height: 9px; margin-right: 6px; width: 9px; }
+.adm-social-dot.is-facebook { background: #1877f2; }
+.adm-social-dot.is-whatsapp { background: #1faa59; }
+.adm-social-dot.is-tiktok { background: #111827; box-shadow: 0 0 0 1px #9aa7bb; }
+.adm-social-note { font-size: 12px; margin: 10px 0 0; }
+.adm-social-today { align-items: center; border-left: 4px solid #d9a400; display: flex; flex-wrap: wrap; gap: 12px 18px; justify-content: space-between; }
+.adm-social-today.is-done { border-left-color: #1f8a4c; }
+.adm-social-today-text { align-items: flex-start; display: flex; gap: 12px; }
+.adm-social-today-text > svg { color: #d9a400; flex-shrink: 0; margin-top: 1px; }
+.adm-social-today.is-done .adm-social-today-text > svg { color: var(--adm-success); }
+.adm-social-today-text strong { color: var(--adm-text); display: block; font-size: 14.5px; }
+.adm-social-today-text span, .adm-social-today-text li { color: var(--adm-muted); font-size: 13px; }
+.adm-social-today-text ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 1180px) {
+  .adm-social-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .adm-social-week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-social-add { grid-template-columns: 1fr 1fr; }
+  .adm-social-add-title, .adm-social-add-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .adm-social-week { grid-template-columns: minmax(0, 1fr); }
+  .adm-social-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .adm-social-nav strong { font-size: 13px; text-align: center; }
+  .adm-social-nav .adm-btn { grid-column: 1 / -1; }
+  .adm-social-day { min-height: 0; }
+}
+html[data-theme="dark"] .adm-social-channels button.is-tiktok.is-on { background: #eef3fb; border-color: #eef3fb; color: #0a1426; }
+html[data-theme="dark"] .adm-social-dot.is-tiktok { background: #eef3fb; }
+html[data-theme="dark"] .adm-social-day.is-today { background: #2a2312; border-color: #5c4a17; }
+html[data-theme="dark"] .adm-social-post.is-done { border-color: #1f5a3a; border-left-color: #6ee7a0; }
