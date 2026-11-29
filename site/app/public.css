@@ -546,3 +546,9 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing
   .pub-alert-email, .pub-alert-category, .pub-alert-keywords, .pub-alert-form .pub-alert-city { grid-column: auto; }
   .pub-alert-actions .pub-btn { flex: 1 1 100%; justify-content: center; }
 }
+
+/* Filtres fixés à l'écran (grand écran) : jamais plus hauts que la fenêtre, avec leur propre défilement
+   (sinon le bas de la liste des villes reste inaccessible sur les écrans peu hauts). */
+@media (min-width: 961px) {
+  .pub-filters { max-height: calc(100vh - 104px); overflow-y: auto; scrollbar-width: thin; }
+}

@@ -466,3 +466,7 @@
   .adm-partner-amount { grid-template-columns: 1fr 1fr; }
   .adm-partner-amount input { grid-column: span 2; }
 }
+
+/* Menu latéral : défile lui-même quand la fenêtre est moins haute que lui (bouton Déconnexion toujours accessible). */
+.adm-sidebar { overflow-y: auto; scrollbar-color: rgba(255, 255, 255, .25) transparent; scrollbar-width: thin; }
+@media (max-width: 860px) { .adm-sidebar { overflow-y: visible; } }
