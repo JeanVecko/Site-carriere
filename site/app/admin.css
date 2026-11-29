@@ -597,3 +597,18 @@ html[data-theme="dark"] .adm-social-channels button.is-tiktok.is-on { background
 html[data-theme="dark"] .adm-social-dot.is-tiktok { background: #eef3fb; }
 html[data-theme="dark"] .adm-social-day.is-today { background: #2a2312; border-color: #5c4a17; }
 html[data-theme="dark"] .adm-social-post.is-done { border-color: #1f5a3a; border-left-color: #6ee7a0; }
+
+/* ===================== Totaux conservés (offres supprimées) ===================== */
+.adm-kpi-kept { color: var(--adm-muted); display: block; font-size: 11.5px; margin-top: 2px; }
+.adm-stats-fix { color: var(--adm-muted); font-size: 12.5px; margin: -6px 0 18px; }
+.adm-stats-fix p { margin: 0; }
+.adm-stats-fix-link { background: none; border: 0; color: var(--adm-primary-2); cursor: pointer; font: inherit; font-weight: 700; padding: 0; }
+.adm-stats-fix-link:hover { text-decoration: underline; }
+.adm-stats-fix-form { align-items: flex-end; background: var(--adm-card); border: 1px solid var(--adm-border); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; padding: 14px; }
+.adm-stats-fix-form label { display: flex; flex-direction: column; gap: 4px; }
+.adm-stats-fix-form label span { color: var(--adm-text); font-size: 12.5px; font-weight: 600; }
+.adm-stats-fix-form input { border: 1px solid #cfd8e3; border-radius: 8px; color: var(--adm-text); font: inherit; font-size: 14px; padding: 7px 10px; width: 180px; }
+.adm-stats-fix-actions { display: flex; gap: 8px; }
+.adm-stats-fix-error { color: var(--adm-danger) !important; margin-top: 6px !important; }
+.adm-stats-fix-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.adm-stats-fix-list li { margin-top: 2px; }

@@ -305,6 +305,9 @@ html[data-theme="dark"] .adm-social-dot.is-tiktok {
 html[data-theme="dark"] .adm-social-post.is-done {
     border-left-color: #267346
 }
+html[data-theme="dark"] .adm-stats-fix-form input {
+    border: 1px solid #2c4170
+}
 html[data-theme="dark"] .adm-topbar {
     background: linear-gradient(100deg, #121f38 0%, #14243d 45%, #13253e 100%);
     border-bottom: 3px solid #736026

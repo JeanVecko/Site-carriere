@@ -216,6 +216,32 @@ async function migrateDatabase() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await rawQuery('CREATE INDEX IF NOT EXISTS offer_reports_offer_idx ON offer_reports (announcement_id) WHERE resolved_at IS NULL');
+  // Statistiques des offres supprimées : le total des consultations et des clics « Postuler » ne baisse plus
+  // quand une offre est supprimée (une par une, « Tout supprimer », par le recruteur ou avec son organisation).
+  // kind = 'deleted' (rempli par le déclencheur) ou 'adjustment' (correction saisie par l'administrateur).
+  await rawQuery(`CREATE TABLE IF NOT EXISTS stats_archive (
+    id BIGSERIAL PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'deleted',
+    announcement_id BIGINT,
+    title TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    organization_id BIGINT,
+    views INTEGER NOT NULL DEFAULT 0,
+    apply_clicks INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await rawQuery(`CREATE OR REPLACE FUNCTION archive_announcement_stats() RETURNS trigger LANGUAGE plpgsql AS $fn$
+  BEGIN
+    IF COALESCE(OLD.views, 0) > 0 OR COALESCE(OLD.apply_clicks, 0) > 0 THEN
+      INSERT INTO stats_archive (kind, announcement_id, title, category, organization_id, views, apply_clicks)
+      VALUES ('deleted', OLD.id, COALESCE(OLD.title, ''), COALESCE(OLD.category, ''), OLD.organization_id, COALESCE(OLD.views, 0), COALESCE(OLD.apply_clicks, 0));
+    END IF;
+    RETURN OLD;
+  END
+  $fn$`);
+  await rawQuery('DROP TRIGGER IF EXISTS announcements_archive_stats ON announcements');
+  await rawQuery('CREATE TRIGGER announcements_archive_stats BEFORE DELETE ON announcements FOR EACH ROW EXECUTE FUNCTION archive_announcement_stats()');
   // Offres préparées par les recruteurs dans leur espace : jamais publiées sans la validation de l'administrateur.
   await rawQuery(`CREATE TABLE IF NOT EXISTS offer_submissions (
     id BIGSERIAL PRIMARY KEY,
@@ -2297,6 +2323,8 @@ app.get('/api/admin/recruiters/:id/profile', requireAdmin, safe(async (request, 
 }));
 
 app.delete('/api/announcements/:id', requireAdmin, async (request, response) => {
+  // Vues encore en mémoire écrites d'abord : l'archive des statistiques reçoit les chiffres à jour.
+  await flushCounters().catch(() => {});
   await pool.query('DELETE FROM announcements WHERE id = $1', [request.params.id]);
   response.status(204).end();
 });
@@ -2558,6 +2586,7 @@ app.get('/api/my/jobs', requireUser, async (request, response) => {
 });
 
 app.delete('/api/my/jobs/:id', requireUser, requireOrganizationOwner, async (request, response) => {
+  await flushCounters().catch(() => {});
   const result = await pool.query(
     'DELETE FROM announcements WHERE id = $1 AND (owner_id = $2 OR organization_id = $3) RETURNING id',
     [request.params.id, request.user.id, request.user.organization_id || 0]
@@ -3096,6 +3125,42 @@ app.delete('/api/admin/social/:id', requireAdmin, safe(async (request, response)
 }));
 
 // Bilan d'un mois : publications faites par réseau, et visites / clics « Postuler » venus de chaque réseau.
+// Statistiques des offres supprimées (et corrections), ajoutées aux totaux du tableau de bord.
+async function statsArchiveSummary() {
+  const [totals, adjustments] = await Promise.all([
+    pool.query(`SELECT COALESCE(SUM(views), 0)::int AS views, COALESCE(SUM(apply_clicks), 0)::int AS applies,
+                       COUNT(*) FILTER (WHERE kind = 'deleted')::int AS offers,
+                       COALESCE(SUM(views) FILTER (WHERE kind = 'deleted'), 0)::int AS deleted_views,
+                       COALESCE(SUM(apply_clicks) FILTER (WHERE kind = 'deleted'), 0)::int AS deleted_applies
+                FROM stats_archive`),
+    pool.query(`SELECT id, views, apply_clicks AS applies, note, created_at FROM stats_archive WHERE kind = 'adjustment' ORDER BY created_at DESC`),
+  ]);
+  return { ...totals.rows[0], adjustments: adjustments.rows };
+}
+
+app.get('/api/admin/stats/archive', requireAdmin, safe(async (request, response) => {
+  response.json(await statsArchiveSummary());
+}));
+
+// Correction manuelle (ex. vues d'offres supprimées avant la mise en place de l'archive).
+app.post('/api/admin/stats/archive/adjustments', requireAdmin, safe(async (request, response) => {
+  const views = Number(request.body.views || 0);
+  const applies = Number(request.body.applies || 0);
+  const valid = (value) => Number.isInteger(value) && Math.abs(value) <= 1000000;
+  if (!valid(views) || !valid(applies) || (views === 0 && applies === 0)) {
+    return response.status(400).json({ error: 'Indiquez un nombre entier de consultations ou de clics.' });
+  }
+  const note = clean(request.body.note).slice(0, 200);
+  await pool.query("INSERT INTO stats_archive (kind, views, apply_clicks, note) VALUES ('adjustment', $1, $2, $3)", [views, applies, note]);
+  response.status(201).json(await statsArchiveSummary());
+}));
+
+app.delete('/api/admin/stats/archive/adjustments/:id', requireAdmin, safe(async (request, response) => {
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Correction introuvable.' });
+  await pool.query("DELETE FROM stats_archive WHERE id = $1 AND kind = 'adjustment'", [request.params.id]);
+  response.json(await statsArchiveSummary());
+}));
+
 app.get('/api/admin/social/stats', requireAdmin, safe(async (request, response) => {
   await flushCounters().catch(() => {});
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(clean(request.query.month)) ? clean(request.query.month) : new Date().toISOString().slice(0, 7);

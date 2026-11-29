@@ -255,6 +255,13 @@ function Dashboard() {
   const pendingScroll = useRef<number | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
+  // Consultations et clics des offres supprimées (et corrections) : ajoutés aux totaux du tableau de bord.
+  const [archive, setArchive] = useState<StatsArchive | null>(null);
+  const refreshArchive = useCallback(() => {
+    apiRequest<StatsArchive>("/admin/stats/archive", { headers: adminHeaders() })
+      .then(setArchive)
+      .catch(() => {});
+  }, []);
   const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -301,6 +308,7 @@ function Dashboard() {
       setSubmissions(proposals);
       setExtensions(prolongations);
       setProfiles(pages);
+      refreshArchive();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Impossible de charger les données.";
       // Session expirée : retour à l'écran de connexion.
@@ -309,7 +317,7 @@ function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [logout]);
+  }, [logout, refreshArchive]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadAll(), 0);
@@ -382,14 +390,14 @@ function Dashboard() {
       open: open.length,
       expired: announcements.length - open.length,
       hidden: announcements.filter((item) => item.hidden).length,
-      views: announcements.reduce((total, item) => total + Number(item.views || 0), 0),
-      applies: announcements.reduce((total, item) => total + Number(item.apply_clicks || 0), 0),
+      views: announcements.reduce((total, item) => total + Number(item.views || 0), 0) + (archive?.views || 0),
+      applies: announcements.reduce((total, item) => total + Number(item.apply_clicks || 0), 0) + (archive?.applies || 0),
       messages: messages.length,
       unread: messages.filter((message) => !message.read_at).length,
       // Offres expirées pas encore vues dans la rubrique « Offres expirées » (mémorisé dans ce navigateur).
       newExpired: announcements.filter((item) => offerStatus(item) !== "open" && !seenExpired.includes(String(item.id))).length,
     };
-  }, [announcements, messages, seenExpired]);
+  }, [announcements, messages, seenExpired, archive]);
 
   // Rubrique « Offres expirées » ouverte : toutes les offres expirées affichées sont considérées comme vues.
   useEffect(() => {
@@ -418,10 +426,11 @@ function Dashboard() {
   }
 
   async function deleteAnnouncement(item: Announcement) {
-    if (!(await confirmDialog({ tone: "danger", title: "Supprimer cette publication ?", message: `« ${decodeEntities(item.title)} » sera supprimée définitivement, avec ses statistiques. Cette action est irréversible.`, confirmLabel: "Supprimer" }))) return;
+    if (!(await confirmDialog({ tone: "danger", title: "Supprimer cette publication ?", message: `« ${decodeEntities(item.title)} » sera supprimée définitivement. Ses consultations et ses clics restent comptés dans vos totaux.`, confirmLabel: "Supprimer" }))) return;
     try {
       await apiRequest(`/announcements/${item.id}`, { method: "DELETE", headers: adminHeaders() });
       setAnnouncements((list) => list.filter((entry) => entry.id !== item.id));
+      refreshArchive();
       refreshPublicSite();
       setToast({ type: "success", text: "Publication supprimée." });
     } catch (error) {
@@ -599,6 +608,8 @@ function Dashboard() {
             messages={messages}
             loading={loading}
             goTo={setSection}
+            archive={archive}
+            onArchiveChange={setArchive}
           />
         )}
         {section === "publish" && (
@@ -637,7 +648,10 @@ function Dashboard() {
             onDelete={deleteAnnouncement}
             onBulkDeleted={(ids, failed) => {
               setAnnouncements((list) => list.filter((entry) => !ids.has(String(entry.id))));
-              if (ids.size) refreshPublicSite();
+              if (ids.size) {
+                refreshArchive();
+                refreshPublicSite();
+              }
               setToast(
                 failed
                   ? { type: "error", text: `${ids.size} offre${ids.size > 1 ? "s" : ""} supprimée${ids.size > 1 ? "s" : ""}, ${failed} n’ont pas pu l’être. Réessayez.` }
@@ -753,13 +767,117 @@ function Dashboard() {
 
 /* ----- Vue d'ensemble ----- */
 
+type StatsArchive = {
+  views: number;
+  applies: number;
+  offers: number;
+  deleted_views: number;
+  deleted_applies: number;
+  adjustments: Array<{ id: number; views: number; applies: number; note: string; created_at: string }>;
+};
+
+// Correction des totaux : ajouter les consultations d'offres supprimées avant la mise en place de l'archive.
+function StatsCorrection({ archive, onChange }: { archive: StatsArchive; onChange: (value: StatsArchive) => void }) {
+  const [open, setOpen] = useState(false);
+  const [views, setViews] = useState("");
+  const [applies, setApplies] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const toInt = (value: string) => (value.trim() ? Number(value.replace(/[\s\u202f.]/g, "")) : 0);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    const body = { views: toInt(views), applies: toInt(applies), note: "Offres supprimées avant l’archive" };
+    if (!Number.isInteger(body.views) || !Number.isInteger(body.applies) || (!body.views && !body.applies)) {
+      setError("Indiquez un nombre entier de consultations ou de clics.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await apiRequest<StatsArchive>("/admin/stats/archive/adjustments", { method: "POST", headers: adminHeaders(), body: JSON.stringify(body) }));
+      setViews("");
+      setApplies("");
+      setOpen(false);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Correction impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: number) {
+    setBusy(true);
+    try {
+      onChange(await apiRequest<StatsArchive>(`/admin/stats/archive/adjustments/${id}`, { method: "DELETE", headers: adminHeaders() }));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Suppression impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="adm-stats-fix">
+      <p>
+        Les consultations et les clics des offres supprimées restent comptés dans ces totaux
+        {archive.offers > 0 ? ` (${archive.offers} offre${archive.offers > 1 ? "s" : ""} supprimée${archive.offers > 1 ? "s" : ""} depuis la mise en place)` : ""}.{" "}
+        {!open && (
+          <button type="button" className="adm-stats-fix-link" onClick={() => setOpen(true)}>
+            Corriger les totaux
+          </button>
+        )}
+      </p>
+      {open && (
+        <form onSubmit={save} className="adm-stats-fix-form">
+          <label>
+            <span>Consultations à ajouter</span>
+            <input inputMode="numeric" value={views} onChange={(event) => setViews(event.target.value)} placeholder="Ex. 1000" />
+          </label>
+          <label>
+            <span>Clics « Postuler » à ajouter</span>
+            <input inputMode="numeric" value={applies} onChange={(event) => setApplies(event.target.value)} placeholder="Ex. 0" />
+          </label>
+          <div className="adm-stats-fix-actions">
+            <button type="submit" className="adm-btn adm-btn-primary" disabled={busy}>
+              Ajouter
+            </button>
+            <button type="button" className="adm-btn" onClick={() => setOpen(false)} disabled={busy}>
+              Annuler
+            </button>
+          </div>
+        </form>
+      )}
+      {error && <p className="adm-stats-fix-error">{error}</p>}
+      {archive.adjustments.length > 0 && (
+        <ul className="adm-stats-fix-list">
+          {archive.adjustments.map((item) => (
+            <li key={item.id}>
+              Correction du {new Date(item.created_at).toLocaleDateString("fr-FR")} : {item.views > 0 ? "+" : ""}
+              {item.views.toLocaleString("fr-FR")} consultations
+              {item.applies ? `, ${item.applies > 0 ? "+" : ""}${item.applies.toLocaleString("fr-FR")} clics` : ""}{" "}
+              <button type="button" className="adm-stats-fix-link" onClick={() => remove(item.id)} disabled={busy}>
+                Retirer
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function DashboardHome({
   stats,
   announcements,
   messages,
   loading,
   goTo,
+  archive,
+  onArchiveChange,
 }: {
+  archive: StatsArchive | null;
+  onArchiveChange: (value: StatsArchive) => void;
   stats: { open: number; expired: number; hidden: number; views: number; applies: number; messages: number };
   announcements: Announcement[];
   messages: ContactMessage[];
@@ -773,15 +891,15 @@ function DashboardHome({
   const cards = [
     { label: "Offres en ligne", value: stats.open, icon: BriefcaseBusiness, tone: "blue" },
     { label: "Offres expirées", value: stats.expired, icon: CalendarClock, tone: "amber" },
-    { label: "Consultations d’offres", value: stats.views, icon: Eye, tone: "green" },
-    { label: "Clics « Postuler »", value: stats.applies, icon: MousePointerClick, tone: "blue" },
+    { label: "Consultations d’offres", value: stats.views, icon: Eye, tone: "green", kept: archive?.views || 0 },
+    { label: "Clics « Postuler »", value: stats.applies, icon: MousePointerClick, tone: "blue", kept: archive?.applies || 0 },
     { label: "Messages reçus", value: stats.messages, icon: Mail, tone: "violet" },
   ];
 
   return (
     <>
       <section className="adm-kpis" aria-label="Indicateurs">
-        {cards.map(({ label, value, icon: Icon, tone }) => (
+        {cards.map(({ label, value, icon: Icon, tone, kept }) => (
           <article key={label} className={`adm-kpi adm-kpi-${tone}`}>
             <span className="adm-kpi-icon">
               <Icon size={20} />
@@ -789,10 +907,12 @@ function DashboardHome({
             <div>
               <strong>{loading ? "—" : value.toLocaleString("fr-FR")}</strong>
               <span>{label}</span>
+              {!loading && kept ? <small className="adm-kpi-kept">dont {kept.toLocaleString("fr-FR")} d’offres supprimées</small> : null}
             </div>
           </article>
         ))}
       </section>
+      {archive && <StatsCorrection archive={archive} onChange={onArchiveChange} />}
 
       <SocialToday onOpen={() => goTo("social")} />
 
@@ -1210,7 +1330,7 @@ function OffersTable({
     const ok = await confirmDialog({
       tone: "danger",
       title: narrowed ? `Supprimer ces ${count} offre${plural ? "s" : ""} ?` : `Supprimer les ${count} offre${plural ? "s" : ""} expirée${plural ? "s" : ""} ?`,
-      message: `${plural ? "Elles seront supprimées" : "Elle sera supprimée"} définitivement, avec ${plural ? "leurs" : "ses"} statistiques. Cette action est irréversible. Les offres en ligne ne sont pas touchées.`,
+      message: `${plural ? "Elles seront supprimées" : "Elle sera supprimée"} définitivement. ${plural ? "Leurs" : "Ses"} consultations et clics restent comptés dans vos totaux. Les offres en ligne ne sont pas touchées.`,
       confirmLabel: plural ? `Supprimer les ${count}` : "Supprimer",
     });
     if (!ok) return;
