@@ -10,12 +10,11 @@ function subscribe(callback: () => void) {
 }
 const readTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
-/** Bouton de l'en-tête : bascule entre le thème clair et le thème sombre (choix gardé dans ce navigateur). */
-export default function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => "light");
-  const next = theme === "dark" ? "light" : "dark";
-
+/** Thème clair / sombre en cours et bascule (choix gardé dans ce navigateur, partagé par le site et l'administration). */
+export function useTheme(): ["dark" | "light", () => void] {
+  const theme = useSyncExternalStore(subscribe, readTheme, () => "light" as const);
   function toggle() {
+    const next = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
     try {
       localStorage.setItem(THEME_KEY, next);
@@ -24,7 +23,13 @@ export default function ThemeToggle() {
     }
     window.dispatchEvent(new Event(THEME_EVENT));
   }
+  return [theme, toggle];
+}
 
+/** Bouton de l'en-tête : bascule entre le thème clair et le thème sombre. */
+export default function ThemeToggle() {
+  const [theme, toggle] = useTheme();
+  const next = theme === "dark" ? "light" : "dark";
   return (
     <button
       type="button"
@@ -34,6 +39,16 @@ export default function ThemeToggle() {
       title={next === "dark" ? "Thème sombre" : "Thème clair"}
     >
       {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
+  );
+}
+
+/** Même bascule, dans le menu de l'administration (« Mode nuit » / « Mode jour »). */
+export function AdminThemeButton() {
+  const [theme, toggle] = useTheme();
+  return (
+    <button type="button" onClick={toggle} aria-label={theme === "dark" ? "Passer au mode jour" : "Passer au mode nuit"} title={theme === "dark" ? "Mode jour" : "Mode nuit"}>
+      {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />} <span>{theme === "dark" ? "Mode jour" : "Mode nuit"}</span>
     </button>
   );
 }

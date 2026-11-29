@@ -1,0 +1,341 @@
+/* =====================================================================
+   FICHIER GÉNÉRÉ par scripts/generate-admin-dark.cjs — ne pas modifier à la main.
+   Administration en mode nuit : équivalents sombres des couleurs écrites en dur dans admin.css et theme.css.
+   Les réglages faits à la main sont dans dark.css (bloc « Administration en mode nuit »), chargé après.
+   ===================================================================== */
+html[data-theme="dark"] .adm-loading {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-btn-ghost:hover:not(:disabled) {
+    border-color: #2c4170
+}
+html[data-theme="dark"] .adm-btn-danger-ghost {
+    border-color: #733526
+}
+html[data-theme="dark"] .adm-btn-danger-ghost:hover {
+    background: #3f1b12
+}
+html[data-theme="dark"] .adm-kpi-blue .adm-kpi-icon {
+    background: #12243f;
+    color: #87ade9
+}
+html[data-theme="dark"] .adm-kpi-amber .adm-kpi-icon {
+    background: #3f3312;
+    color: #f8d677
+}
+html[data-theme="dark"] .adm-kpi-green .adm-kpi-icon {
+    background: #173b26
+}
+html[data-theme="dark"] .adm-kpi-violet .adm-kpi-icon {
+    background: #21123f;
+    color: #ac97d8
+}
+html[data-theme="dark"] .adm-field input, html[data-theme="dark"] .adm-field select, html[data-theme="dark"] .adm-field textarea {
+    background: #121f38;
+    border: 1px solid #2c4170
+}
+html[data-theme="dark"] .adm-file-control {
+    border: 1px dashed #2c4170
+}
+html[data-theme="dark"] .adm-alert-error {
+    background: #3f1b12;
+    border: 1px solid #733526
+}
+html[data-theme="dark"] .adm-search {
+    border: 1px solid #2c4170
+}
+html[data-theme="dark"] .adm-segmented {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-segmented button.is-active {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-table th {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-table tbody tr:hover {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-status.is-open {
+    background: #173b26
+}
+html[data-theme="dark"] .adm-status.is-expired {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-avatar {
+    background: #12243f
+}
+html[data-theme="dark"] .adm-message p {
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-login-card {
+    background: #121f38;
+    color: #eef3fb
+}
+html[data-theme="dark"] .adm-muted {
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-login-back {
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-login-back:hover {
+    color: #7cacf3
+}
+html[data-theme="dark"] .adm-status.is-open {
+    background: #173b26
+}
+html[data-theme="dark"] .adm-status.is-grace {
+    background: #3f3312;
+    color: #f8d477 !important
+}
+html[data-theme="dark"] .adm-status.is-hidden {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-info {
+    background: #14223d
+}
+html[data-theme="dark"] .adm-modal {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-quick-dates button {
+    background: #121f38;
+    border: 1px solid #2c4170
+}
+html[data-theme="dark"] .adm-quick-dates button.is-active, html[data-theme="dark"] .adm-quick-dates button:hover {
+    background: #12243f
+}
+html[data-theme="dark"] .adm-alert-success {
+    background: #163c26;
+    border: 1px solid #2c6d44
+}
+html[data-theme="dark"] .adm-message-reply {
+    background: #1a3724
+}
+html[data-theme="dark"] .adm-inbox-row:hover {
+    background: #14223d
+}
+html[data-theme="dark"] .adm-inbox-item.is-unread {
+    background: #121e3f
+}
+html[data-theme="dark"] .adm-inbox-item.is-open {
+    background: #12213f
+}
+html[data-theme="dark"] .adm-greet-shortcuts button:hover {
+    border-color: #2c4170
+}
+html[data-theme="dark"] .adm-greet-link {
+    color: var(--adm-primary-2, #c9d4e6)
+}
+html[data-theme="dark"] .adm-greet-swatches .is-gold span {
+    background: linear-gradient(150deg, #3f3412, #c18f00)
+}
+html[data-theme="dark"] .adm-greet-swatches .is-light span {
+    background: linear-gradient(150deg, #121f38, #3f3412)
+}
+html[data-theme="dark"] .adm-greet-frame {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-greet-spinner {
+    border-top-color: #736026
+}
+html[data-theme="dark"] .adm-articles-head p {
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-article-status.is-draft {
+    background: #0f1b33;
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-article-status.is-published {
+    background: #143e23;
+    color: #8ae5b0
+}
+html[data-theme="dark"] .adm-article-templates button {
+    border: 1px dashed #2c4170
+}
+html[data-theme="dark"] .adm-article-templates button:hover {
+    background: #12243f
+}
+html[data-theme="dark"] .adm-article-cover-empty {
+    background: #16263c;
+    border: 1px dashed #2c4170
+}
+html[data-theme="dark"] .adm-greet-count.is-warn {
+    color: #eac185
+}
+html[data-theme="dark"] .adm-article-toolbar {
+    background: #16263c;
+    border: 1px solid #2c4170
+}
+html[data-theme="dark"] .adm-article-toolbar button:hover {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-article-preview {
+    border: 1px solid #2c4170
+}
+html[data-theme="dark"] .adm-partner-pipeline button {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-partner-pipeline button:hover {
+    border-color: #2c4170
+}
+html[data-theme="dark"] .adm-partner-pipeline button.is-active {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-partner-pipeline .is-signe strong {
+    color: #8ae5b0
+}
+html[data-theme="dark"] .adm-partner-pipeline .is-discussion strong {
+    color: #f8d577
+}
+html[data-theme="dark"] .adm-partner-total svg {
+    color: #8ae5b0
+}
+html[data-theme="dark"] .adm-partner-reminders {
+    border-color: #735f26;
+    background: #3f3012
+}
+html[data-theme="dark"] .adm-partner-reminders li {
+    border-top: 1px solid #735e26
+}
+html[data-theme="dark"] .adm-partner-reminders li > svg {
+    color: #f8d577
+}
+html[data-theme="dark"] .adm-partner-reminders li.is-late > svg, html[data-theme="dark"] .adm-partner-reminders li.is-late small {
+    color: #f79d79
+}
+html[data-theme="dark"] .adm-partner-search {
+    border: 1px solid #2c4170
+}
+html[data-theme="dark"] .adm-partner-list button:hover {
+    background: #12243f
+}
+html[data-theme="dark"] .adm-partner-next {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-partner-next.is-due {
+    background: #3f3312;
+    color: #f8d477
+}
+html[data-theme="dark"] .adm-partner-stage.is-prospect {
+    background: #0f1b33;
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-partner-stage.is-contacte {
+    background: #12233f;
+    color: #c9d4e6
+}
+html[data-theme="dark"] .adm-partner-stage.is-discussion {
+    background: #3f3312;
+    color: #f8d477
+}
+html[data-theme="dark"] .adm-partner-stage.is-signe {
+    background: #143e23;
+    color: #8ae5b0
+}
+html[data-theme="dark"] .adm-partner-stage.is-refus {
+    background: #3f1212;
+    color: #ee8981
+}
+html[data-theme="dark"] .adm-partner-quick button {
+    background: #16263c;
+    border: 1px solid #314868
+}
+html[data-theme="dark"] .adm-partner-docs a:hover {
+    background: #12243f
+}
+html[data-theme="dark"] .adm-partner-notes li {
+    border-left: 3px solid #736026
+}
+html[data-theme="dark"] .adm-topbar {
+    background: linear-gradient(100deg, #121f38 0%, #14243d 45%, #13253e 100%);
+    border-bottom: 3px solid #736026
+}
+html[data-theme="dark"] .adm-topbar h1 {
+    color: #7babf4
+}
+html[data-theme="dark"] .adm-breadcrumb {
+    color: #f8d577
+}
+html[data-theme="dark"] .adm-field input, html[data-theme="dark"] .adm-field select, html[data-theme="dark"] .adm-field textarea, html[data-theme="dark"] .adm-search {
+    border-color: #2c4170
+}
+html[data-theme="dark"] .adm-card-header h2 {
+    color: #7babf4
+}
+html[data-theme="dark"] .adm-table th {
+    background: #14243d
+}
+html[data-theme="dark"] .adm-login {
+    background: radial-gradient(circle at 85% 15%, rgba(240, 185, 11, .18) 0, transparent 35%), linear-gradient(100deg, #121f38 0%, #14243d 45%, #13253e 100%)
+}
+html[data-theme="dark"] .adm-login-card {
+    border: 1px solid #344765;
+    border-top: 4px solid #736026
+}
+html[data-theme="dark"] .adm-linkbox {
+    border: 1px solid #735f26;
+    background: #3f3012
+}
+html[data-theme="dark"] .adm-linkbox-url {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-kit-head h2 {
+    color: var(--adm-primary, #7cacf3)
+}
+html[data-theme="dark"] .adm-kit-hint {
+    color: var(--adm-muted, #c9d4e6)
+}
+html[data-theme="dark"] .adm-kit-hint a {
+    color: var(--adm-primary, #7cacf3)
+}
+html[data-theme="dark"] .adm-kit-image {
+    background: #0f1b33;
+    border: 1px solid #344765
+}
+html[data-theme="dark"] .adm-kit-image figcaption span {
+    color: var(--adm-muted, #c9d4e6)
+}
+html[data-theme="dark"] .adm-toggle {
+    background: #0f1b33;
+    border: 1px solid #2c4170;
+    color: var(--adm-muted, #c9d4e6)
+}
+html[data-theme="dark"] .adm-toggle.is-on {
+    background: #163c26;
+    border-color: #2c6d44;
+    color: #8fe1b0
+}
+html[data-theme="dark"] .adm-featured-note {
+    color: #f8d877 !important
+}
+html[data-theme="dark"] .adm-icon-btn.is-featured {
+    background: #3f3512;
+    border-color: #736026;
+    color: #f8d877
+}
+html[data-theme="dark"] .adm-modal-text {
+    color: var(--adm-muted, #c9d4e6)
+}
+html[data-theme="dark"] .adm-verified-icon {
+    color: #7fb1f0
+}
+html[data-theme="dark"] .adm-verify-note {
+    color: var(--adm-muted, #c9d4e6)
+}
+html[data-theme="dark"] .adm-sub-status.is-published {
+    background: #143e23;
+    color: #8de2b0
+}
+html[data-theme="dark"] .adm-sub-status.is-rejected {
+    background: #3f1212;
+    color: #e48b8b
+}
+html[data-theme="dark"] .adm-ext-days {
+    background: #12223f
+}
+html[data-theme="dark"] .adm-filled-note {
+    color: #8de2b0 !important
+}
+html[data-theme="dark"] .adm-profile-logo {
+    background: #121f38
+}

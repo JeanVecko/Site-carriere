@@ -35,6 +35,7 @@ import {
   ClipboardCheck,
   PartyPopper,
   BookOpenText,
+  Handshake,
 } from "lucide-react";
 import {
   Announcement,
@@ -58,13 +59,15 @@ import AdminSubmissions from "./AdminSubmissions";
 import AdminShareKit from "./AdminShareKit";
 import AdminGreetings from "./AdminGreetings";
 import AdminArticles from "./AdminArticles";
+import AdminPartners from "./AdminPartners";
+import { AdminThemeButton } from "./ThemeToggle";
 import { filesToMedia } from "../lib/media";
 import { confirmDialog } from "./Dialogs";
 
 const TOKEN_KEY = "carrieres-admin-token";
 const AUTH_EVENT = "carrieres-admin-auth";
 
-type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "articles" | "greetings" | "messages";
+type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "messages";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
@@ -73,6 +76,7 @@ const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard
   { id: "offers", label: "Offres publiées", icon: BriefcaseBusiness },
   { id: "expired", label: "Offres expirées", icon: Archive },
   { id: "recruiters", label: "Recruteurs", icon: Building2 },
+  { id: "partners", label: "Partenaires", icon: Handshake },
   { id: "articles", label: "Conseils", icon: BookOpenText },
   { id: "greetings", label: "Souhaits", icon: PartyPopper },
   { id: "messages", label: "Messages", icon: Inbox },
@@ -88,6 +92,7 @@ const SECTION_HASHES: Record<Section, string> = {
   offers: "offres",
   expired: "expirees",
   recruiters: "recruteurs",
+  partners: "partenaires",
   articles: "conseils",
   greetings: "souhaits",
   messages: "messages",
@@ -550,6 +555,7 @@ function Dashboard() {
           <Link href="/" target="_blank">
             <ArrowUpRight size={17} /> <span>Voir le site</span>
           </Link>
+          <AdminThemeButton />
           <button type="button" onClick={logout}>
             <LogOut size={17} /> <span>Déconnexion</span>
           </button>
@@ -662,6 +668,7 @@ function Dashboard() {
         {section === "recruiters" && (
           <AdminRecruiters recruiters={recruiters} loading={loading} onChange={setRecruiters} notify={setToast} />
         )}
+        {section === "partners" && <AdminPartners organizations={recruiters.map((item) => ({ id: item.id, name: item.name }))} setToast={setToast} />}
         {section === "articles" && <AdminArticles setToast={setToast} />}
         {section === "greetings" && (
           <AdminGreetings

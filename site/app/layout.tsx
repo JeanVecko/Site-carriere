@@ -4,6 +4,7 @@ import "./public.css";
 import "./admin.css";
 import "./animations.css";
 import "./theme.css";
+import "./admin-dark.css";
 import "./dark.css";
 import PageTransition from "./components/PageTransition";
 import AppInstall from "./components/AppInstall";

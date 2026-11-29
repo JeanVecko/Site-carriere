@@ -280,6 +280,34 @@ async function migrateDatabase() {
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await rawQuery('CREATE INDEX IF NOT EXISTS articles_published_idx ON articles (status, published_at DESC)');
+  // Suivi des partenaires (admin seulement) : étape commerciale, contact, convention, relances et notes datées.
+  await rawQuery(`CREATE TABLE IF NOT EXISTS partners (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    organization_id BIGINT REFERENCES organizations(id) ON DELETE SET NULL,
+    stage TEXT NOT NULL DEFAULT 'prospect',
+    contact_name TEXT NOT NULL DEFAULT '',
+    contact_role TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    next_action TEXT NOT NULL DEFAULT '',
+    next_action_on DATE,
+    formula TEXT NOT NULL DEFAULT '',
+    amount NUMERIC(12, 2),
+    currency TEXT NOT NULL DEFAULT 'USD',
+    billing TEXT NOT NULL DEFAULT 'annuel',
+    starts_on DATE,
+    ends_on DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await rawQuery(`CREATE TABLE IF NOT EXISTS partner_notes (
+    id BIGSERIAL PRIMARY KEY,
+    partner_id BIGINT NOT NULL REFERENCES partners(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await rawQuery('CREATE INDEX IF NOT EXISTS partner_notes_partner_idx ON partner_notes (partner_id, created_at DESC)');
   await rawQuery("ALTER TABLE announcements ADD COLUMN IF NOT EXISTS organization_id BIGINT REFERENCES organizations(id) ON DELETE CASCADE");
   await rawQuery("ALTER TABLE users ADD COLUMN IF NOT EXISTS organization_id BIGINT REFERENCES organizations(id) ON DELETE SET NULL");
   await rawQuery("ALTER TABLE users ADD COLUMN IF NOT EXISTS organization_role TEXT NOT NULL DEFAULT 'member'");
@@ -2809,7 +2837,178 @@ app.delete('/api/admin/articles/:id', requireAdmin, safe(async (request, respons
   response.json({ deleted: true });
 }));
 
-app.use((_error, _request, response, _next) => response.status(500).json({ error: 'Erreur interne du serveur.' }));
+/* ===================== Partenaires et conventions (administrateur seulement) =====================
+   Rien n'est visible du public et aucun e-mail ne part : c'est le carnet de suivi commercial de l'administrateur. */
+
+const PARTNER_STAGES = ['prospect', 'contacte', 'discussion', 'signe', 'refus'];
+const PARTNER_CURRENCIES = ['USD', 'CDF'];
+const PARTNER_BILLING = ['mensuel', 'trimestriel', 'semestriel', 'annuel', 'unique'];
+const PARTNER_COLUMNS = `p.id, p.name, p.organization_id, p.stage, p.contact_name, p.contact_role, p.phone, p.email, p.next_action,
+  to_char(p.next_action_on, 'YYYY-MM-DD') AS next_action_on, p.formula, p.amount::float AS amount, p.currency, p.billing,
+  to_char(p.starts_on, 'YYYY-MM-DD') AS starts_on, to_char(p.ends_on, 'YYYY-MM-DD') AS ends_on, p.created_at, p.updated_at,
+  o.name AS organization_name`;
+// Offres d'un partenaire : celles de la société rattachée, ou publiées sous le même nom d'entreprise.
+const PARTNER_OFFERS_WHERE = `((p.organization_id IS NOT NULL AND a.organization_id = p.organization_id)
+  OR lower(btrim(a.company)) = lower(btrim(p.name)))`;
+
+const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+
+function validatePartner(body) {
+  const text = (value, max) => clean(value).replace(/\s+/g, ' ').slice(0, max);
+  const day = (value) => (isDay(clean(value)) ? clean(value) : null);
+  const partner = {
+    name: text(body.name, 120),
+    organization_id: /^\d+$/.test(String(body.organization_id || '')) ? Number(body.organization_id) : null,
+    stage: PARTNER_STAGES.includes(body.stage) ? body.stage : 'prospect',
+    contact_name: text(body.contact_name, 120),
+    contact_role: text(body.contact_role, 120),
+    phone: text(body.phone, 40),
+    email: text(body.email, 160).toLowerCase(),
+    next_action: text(body.next_action, 200),
+    next_action_on: day(body.next_action_on),
+    formula: text(body.formula, 120),
+    amount: body.amount === '' || body.amount === null || body.amount === undefined ? null : Number(String(body.amount).replace(',', '.')),
+    currency: PARTNER_CURRENCIES.includes(body.currency) ? body.currency : 'USD',
+    billing: PARTNER_BILLING.includes(body.billing) ? body.billing : 'annuel',
+    starts_on: day(body.starts_on),
+    ends_on: day(body.ends_on),
+  };
+  if (!partner.name) return { error: 'Indiquez le nom de l’organisation.' };
+  if (partner.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(partner.email)) return { error: 'Adresse e-mail invalide.' };
+  if (partner.amount !== null && (!Number.isFinite(partner.amount) || partner.amount < 0 || partner.amount > 10000000)) return { error: 'Montant invalide.' };
+  if (partner.starts_on && partner.ends_on && partner.ends_on < partner.starts_on) return { error: 'La fin de la convention doit être après son début.' };
+  return { partner };
+}
+
+const PARTNER_FIELDS = ['name', 'organization_id', 'stage', 'contact_name', 'contact_role', 'phone', 'email', 'next_action', 'next_action_on', 'formula', 'amount', 'currency', 'billing', 'starts_on', 'ends_on'];
+
+// Une seule fiche par organisation (nom comparé sans tenir compte des majuscules ni des espaces).
+async function partnerNameTaken(name, exceptId = 0) {
+  const result = await pool.query('SELECT 1 FROM partners WHERE lower(btrim(name)) = lower(btrim($1)) AND id <> $2', [name, exceptId]);
+  return Boolean(result.rows[0]);
+}
+
+async function partnerById(id) {
+  if (!/^\d+$/.test(String(id))) return null;
+  return (await pool.query(`SELECT ${PARTNER_COLUMNS} FROM partners p LEFT JOIN organizations o ON o.id = p.organization_id WHERE p.id = $1`, [id])).rows[0] || null;
+}
+
+app.get('/api/admin/partners', requireAdmin, safe(async (_request, response) => {
+  await flushCounters().catch(() => {});
+  const result = await pool.query(
+    `SELECT ${PARTNER_COLUMNS}, COALESCE(s.offers, 0)::int AS offers, COALESCE(s.views, 0)::int AS views, COALESCE(s.applies, 0)::int AS applies,
+            n.body AS last_note, n.created_at AS last_note_at
+     FROM partners p
+     LEFT JOIN organizations o ON o.id = p.organization_id
+     LEFT JOIN LATERAL (SELECT COUNT(*) AS offers, SUM(a.views) AS views, SUM(a.apply_clicks) AS applies FROM announcements a WHERE ${PARTNER_OFFERS_WHERE}) s ON TRUE
+     LEFT JOIN LATERAL (SELECT body, created_at FROM partner_notes WHERE partner_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1) n ON TRUE
+     ORDER BY lower(p.name)`
+  );
+  response.json(result.rows);
+}));
+
+app.get('/api/admin/partners/:id', requireAdmin, safe(async (request, response) => {
+  const partner = await partnerById(request.params.id);
+  if (!partner) return response.status(404).json({ error: 'Partenaire introuvable.' });
+  const notes = await pool.query('SELECT id, body, created_at FROM partner_notes WHERE partner_id = $1 ORDER BY created_at DESC, id DESC', [partner.id]);
+  response.json({ ...partner, notes: notes.rows });
+}));
+
+app.post('/api/admin/partners', requireAdmin, safe(async (request, response) => {
+  const { partner, error } = validatePartner(request.body);
+  if (error) return response.status(400).json({ error });
+  if (await partnerNameTaken(partner.name)) return response.status(409).json({ error: 'Une fiche existe déjà pour cette organisation.' });
+  const result = await pool.query(
+    `INSERT INTO partners (${PARTNER_FIELDS.join(', ')}) VALUES (${PARTNER_FIELDS.map((_, index) => `$${index + 1}`).join(', ')}) RETURNING id`,
+    PARTNER_FIELDS.map((field) => partner[field])
+  );
+  response.status(201).json(await partnerById(result.rows[0].id));
+}));
+
+app.put('/api/admin/partners/:id', requireAdmin, safe(async (request, response) => {
+  const current = await partnerById(request.params.id);
+  if (!current) return response.status(404).json({ error: 'Partenaire introuvable.' });
+  const { partner, error } = validatePartner(request.body);
+  if (error) return response.status(400).json({ error });
+  if (await partnerNameTaken(partner.name, current.id)) return response.status(409).json({ error: 'Une autre fiche porte déjà ce nom.' });
+  await pool.query(
+    `UPDATE partners SET ${PARTNER_FIELDS.map((field, index) => `${field} = $${index + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1`,
+    [current.id, ...PARTNER_FIELDS.map((field) => partner[field])]
+  );
+  response.json(await partnerById(current.id));
+}));
+
+app.delete('/api/admin/partners/:id', requireAdmin, safe(async (request, response) => {
+  const result = await pool.query('DELETE FROM partners WHERE id = $1 RETURNING id', [/^\d+$/.test(request.params.id) ? request.params.id : 0]);
+  if (!result.rows[0]) return response.status(404).json({ error: 'Partenaire introuvable.' });
+  response.json({ deleted: true });
+}));
+
+app.post('/api/admin/partners/:id/notes', requireAdmin, safe(async (request, response) => {
+  const partner = await partnerById(request.params.id);
+  if (!partner) return response.status(404).json({ error: 'Partenaire introuvable.' });
+  const body = clean(request.body.body).slice(0, 2000);
+  if (!body) return response.status(400).json({ error: 'La note est vide.' });
+  const result = await pool.query('INSERT INTO partner_notes (partner_id, body) VALUES ($1, $2) RETURNING id, body, created_at', [partner.id, body]);
+  await pool.query('UPDATE partners SET updated_at = NOW() WHERE id = $1', [partner.id]);
+  response.status(201).json(result.rows[0]);
+}));
+
+app.delete('/api/admin/partners/:id/notes/:noteId', requireAdmin, safe(async (request, response) => {
+  const ids = [request.params.id, request.params.noteId];
+  if (!ids.every((value) => /^\d+$/.test(value))) return response.status(404).json({ error: 'Note introuvable.' });
+  const result = await pool.query('DELETE FROM partner_notes WHERE partner_id = $1 AND id = $2 RETURNING id', ids);
+  if (!result.rows[0]) return response.status(404).json({ error: 'Note introuvable.' });
+  response.json({ deleted: true });
+}));
+
+// Bilan d'un partenaire sur une période : offres publiées, consultations et clics « Postuler » (journal des événements).
+app.get('/api/admin/partners/:id/report', requireAdmin, safe(async (request, response) => {
+  const partner = await partnerById(request.params.id);
+  if (!partner) return response.status(404).json({ error: 'Partenaire introuvable.' });
+  await flushCounters().catch(() => {});
+  const today = new Date().toISOString().slice(0, 10);
+  const to = isDay(clean(request.query.to)) ? clean(request.query.to) : today;
+  const defaultFrom = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86400000).toISOString().slice(0, 10);
+  const from = isDay(clean(request.query.from)) && clean(request.query.from) <= to ? clean(request.query.from) : defaultFrom;
+  const offers = await pool.query(
+    `SELECT a.id, a.slug, a.title, a.location, a.created_at, to_char(a.deadline, 'YYYY-MM-DD') AS deadline,
+            COALESCE(e.views, 0)::int AS views, COALESCE(e.applies, 0)::int AS applies
+     FROM partners p
+     JOIN announcements a ON ${PARTNER_OFFERS_WHERE}
+     LEFT JOIN LATERAL (
+       SELECT COUNT(*) FILTER (WHERE kind = 'view') AS views, COUNT(*) FILTER (WHERE kind = 'apply') AS applies
+       FROM announcement_events
+       WHERE announcement_id = a.id AND (created_at AT TIME ZONE 'Africa/Kinshasa')::date BETWEEN $2::date AND $3::date
+     ) e ON TRUE
+     WHERE p.id = $1
+       AND ((a.created_at AT TIME ZONE 'Africa/Kinshasa')::date BETWEEN $2::date AND $3::date OR COALESCE(e.views, 0) + COALESCE(e.applies, 0) > 0)
+     ORDER BY a.created_at DESC`,
+    [partner.id, from, to]
+  );
+  const rows = offers.rows;
+  const inRange = (row) => {
+    const day = new Date(row.created_at).toLocaleDateString('en-CA', { timeZone: 'Africa/Kinshasa' });
+    return day >= from && day <= to;
+  };
+  response.json({
+    partner,
+    from,
+    to,
+    totals: {
+      published: rows.filter(inRange).length,
+      offers: rows.length,
+      views: rows.reduce((sum, row) => sum + row.views, 0),
+      applies: rows.reduce((sum, row) => sum + row.applies, 0),
+    },
+    offers: rows,
+  });
+}));
+
+app.use((error, request, response, _next) => {
+  console.error('Erreur', request.method, request.path, error?.message);
+  response.status(500).json({ error: 'Erreur interne du serveur.' });
+});
 
 export { app, pool, initializeDatabase, flushCounters, sendExpiryReminders };
 

@@ -1,6 +1,6 @@
 /* =====================================================================
    Thème sombre du site public (bouton lune / soleil de l'en-tête).
-   Actif quand <html data-theme="dark"> ; chargé après theme.css. L'administration n'est pas concernée.
+   Actif quand <html data-theme="dark"> ; chargé après theme.css. L'administration a son propre bloc en fin de fichier.
    ===================================================================== */
 
 html[data-theme="dark"] {
@@ -158,10 +158,6 @@ html[data-theme="dark"] .pub-countdown.is-soon { background: #3a2d0a; color: #ff
 html[data-theme="dark"] .pub-countdown.is-closed { background: #3d1717; color: #ff9b8f; }
 html[data-theme="dark"] .pub-apply-contact { background: #0d1930; border-color: #2c3f62; color: #e7edf7; }
 
-/* L'administration et le bilan imprimable restent toujours en clair. */
-html[data-theme="dark"]:has(.adm-login, .adm-shell, .adm-report, .adm-loading) { color-scheme: light; }
-html[data-theme="dark"] body:has(.adm-login, .adm-shell, .adm-report, .adm-loading) { background: #f5f7fb; color: #13213a; }
-html[data-theme="dark"] .adm-report { --pub-bg: #f5f7fb; --pub-card: #ffffff; --pub-border: #e4e9f1; --pub-text: #13213a; --pub-muted: #5d6b82; --pub-dark: #06214a; --pub-navy: #092d63; background: #f5f7fb; color: #13213a; }
 @media (max-width: 620px) {
   html[data-theme="dark"] .home-hero-card .pub-btn { background: none; color: #a9c5ff; }
 }
@@ -272,3 +268,62 @@ html[data-theme="dark"] .adm-article-toolbar, html[data-theme="dark"] .adm-artic
 html[data-theme="dark"] .adm-article-toolbar button { color: #eef3fb; }
 html[data-theme="dark"] .adm-article-toolbar button:hover { background: #1b2c4d; }
 html[data-theme="dark"] .adm-article-preview { border-color: #2c4170; }
+
+/* Admin : partenaires */
+html[data-theme="dark"] .adm-partner-pipeline button { background: #12203b; color: #eef3fb; }
+html[data-theme="dark"] .adm-partner-pipeline button.is-active { background: #1b2c4d; border-color: #d9a400; }
+html[data-theme="dark"] .adm-partner-reminders { background: #2a2312; border-color: #5c4a17; }
+html[data-theme="dark"] .adm-partner-reminders li { border-color: #4a3c15; }
+html[data-theme="dark"] .adm-partner-list button:hover, html[data-theme="dark"] .adm-partner-docs a:hover { background: #1b2c4d; }
+html[data-theme="dark"] .adm-partner-search { border-color: #2c4170; }
+html[data-theme="dark"] .adm-partner-next, html[data-theme="dark"] .adm-partner-stage.is-prospect, html[data-theme="dark"] .adm-partner-quick button { background: #1b2c4d; border-color: #2c4170; color: #a9b6cc; }
+html[data-theme="dark"] .adm-partner-stage.is-contacte { background: #1a2d55; color: #8fb3ff; }
+html[data-theme="dark"] .adm-partner-next.is-due, html[data-theme="dark"] .adm-partner-stage.is-discussion { background: #3d2f10; color: #f6c453; }
+html[data-theme="dark"] .adm-partner-stage.is-signe { background: #133524; color: #6ee7a0; }
+html[data-theme="dark"] .adm-partner-stage.is-refus { background: #3a1b22; color: #fca5a5; }
+
+/* =====================================================================
+   Administration en mode nuit (même bouton lune / soleil que le site, choix partagé).
+   Les documents à imprimer (bilans, proposition, facture) restent sur fond blanc, comme une feuille.
+   ===================================================================== */
+html[data-theme="dark"]:has(.adm-report) { color-scheme: light; }
+html[data-theme="dark"] body:has(.adm-report) { background: #f5f7fb; color: #13213a; }
+html[data-theme="dark"] .adm-report { --pub-bg: #f5f7fb; --pub-card: #ffffff; --pub-border: #e4e9f1; --pub-text: #13213a; --pub-muted: #5d6b82; --pub-dark: #06214a; --pub-navy: #092d63; --pub-navy-2: #0f3d80; --pub-gold-soft: #fff4d6; background: #f5f7fb; color: #13213a; }
+
+html[data-theme="dark"] body:has(.adm-login, .adm-shell, .adm-loading) { background: #0a1426; color: #e7edf7; }
+html[data-theme="dark"] .adm-loading { background: #0a1426; }
+html[data-theme="dark"] .adm-shell {
+  --adm-bg: #0a1426; --adm-card: #121f38; --adm-border: #233453; --adm-text: #e7edf7; --adm-muted: #9fb0c9;
+  --adm-primary: #2a5bb5; --adm-primary-2: #8fb4ff; --adm-danger: #ff8a7a; --adm-success: #6ee7a0;
+}
+html[data-theme="dark"] .adm-sidebar { background: radial-gradient(circle at 0% 0%, rgba(29, 95, 180, .30) 0, transparent 45%), linear-gradient(180deg, #050d1b 0%, #081831 100%); border-right: 1px solid #1d2c47; }
+html[data-theme="dark"] .adm-badge { color: #06214a; }
+
+/* Champs de saisie, listes déroulantes, onglets */
+html[data-theme="dark"] .adm-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] .adm-shell select,
+html[data-theme="dark"] .adm-shell textarea { background: #0c1730; border-color: #2c4170; color: #e7edf7; color-scheme: dark; }
+html[data-theme="dark"] .adm-shell input::placeholder, html[data-theme="dark"] .adm-shell textarea::placeholder { color: #6f819e; }
+html[data-theme="dark"] .adm-segmented { background: #0c1730; }
+html[data-theme="dark"] .adm-segmented button.is-active { background: #1b2c4d; color: #eef3fb; }
+html[data-theme="dark"] .adm-btn-primary { background: #2a5bb5; color: #fff; }
+html[data-theme="dark"] .adm-btn-primary:hover:not(:disabled) { background: #3468c9; }
+html[data-theme="dark"] .adm-btn-ghost:hover:not(:disabled) { border-color: #3a5486; }
+html[data-theme="dark"] .adm-btn-danger-ghost { border-color: #5a2a2a; }
+html[data-theme="dark"] .adm-btn-danger-ghost:hover { background: #2a1416; }
+html[data-theme="dark"] .adm-card { box-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+/* Textes d'accent (le bleu nuit devient bleu clair), graphiques du tableau de bord */
+html[data-theme="dark"] .adm-publish legend, html[data-theme="dark"] .adm-partner-form h3, html[data-theme="dark"] .adm-owner,
+html[data-theme="dark"] .adm-linkbox h2, html[data-theme="dark"] .adm-partner-quick button, html[data-theme="dark"] .adm-avatar,
+html[data-theme="dark"] .adm-inbox-item.is-unread .adm-inbox-top time, html[data-theme="dark"] .adm-ext-days, html[data-theme="dark"] .adm-link { color: #8fb4ff !important; }
+html[data-theme="dark"] .adm-btn-ghost:hover:not(:disabled) { color: #eef3fb; }
+html[data-theme="dark"] .adm-shell { --viz-series-1: #5b9bf0; --viz-grid: #233453; --viz-baseline: #3a4e74; --viz-muted: #8a9ab3; --viz-ink: #eef3fb; --viz-ink-2: #a9b6cc; }
+html[data-theme="dark"] .adm-shell h1, html[data-theme="dark"] .adm-shell h2, html[data-theme="dark"] .adm-shell h3:not(.adm-partner-form h3) { color: #f2f6fc; }
+html[data-theme="dark"] .adm-topbar { background: linear-gradient(100deg, #121f38 0%, #142644 55%, #183160 100%); border-color: #233453; }
+html[data-theme="dark"] .adm-login-brand strong { color: #f2f6fc; }
+html[data-theme="dark"] .adm-login { background: radial-gradient(900px 520px at 100% 0, rgba(240, 185, 11, .08), transparent 65%), #0a1426; }
+
+/* Page d'une offre : description et étiquettes du bandeau */
+html[data-theme="dark"] .pub-prose p { color: #c9d4e6; }
+html[data-theme="dark"] .pub-offer-hero .pub-tag-gold { background: #f0b90b; color: #06214a; }
+html[data-theme="dark"] .pub-breadcrumb-current { color: #f6c453; }
