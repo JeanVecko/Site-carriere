@@ -320,10 +320,9 @@ const CAREER_LESSONS: CareerLesson[] = [
 ];
 
 export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = [], openCount = 0): PromoText {
-  // La publication est offerte jusqu'au 31 décembre 2026 (lancement du site) ; ensuite, convention de partenariat.
-  const launch = date.getTime() < new Date(2027, 0, 1).getTime();
+  // Affiches pour les organisations : le premier point invite à faire confiance à Carrières RDC
+  // (aucune date de gratuité sur les affiches de promotion).
   const week = weekNumber(date);
-  const freeLine = launch ? "🎁 Publication offerte jusqu’au 31 décembre 2026\n" : "";
   switch (theme) {
     case "offres": {
       const list = offers.slice(0, 4).map((offer) => clip(`${offer.title} — ${offer.company}${cityOf(offer.location) ? `, ${cityOf(offer.location)}` : ""}`, 78));
@@ -368,7 +367,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
         decor: "RECRUTEZ",
         messages: ["Publiez vos offres sur Carrières RDC et trouvez les bons profils.", "Les candidats que vous cherchez sont déjà chez nous.", ""],
         points: [
-          ...(launch ? ["Publication offerte jusqu’au 31 décembre 2026"] : []),
+          "Faites-nous confiance pour vos recrutements",
           "Mise en ligne en moins de 24 h",
           "Relais sur Facebook, WhatsApp et TikTok",
           "Bilan des vues et des candidatures",
@@ -383,7 +382,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
               "📢 RECRUTER PREND DU TEMPS. Nous vous en faisons gagner.\n\nEnvoyez-nous votre offre : nous la vérifions, la publions et la partageons sur Facebook, WhatsApp et TikTok. Vous n’avez plus qu’à choisir parmi les candidatures reçues.",
             ],
             week,
-          )}\n\n${freeLine}✅ Mise en ligne en moins de 24 h\n✅ Relais sur Facebook, WhatsApp et TikTok\n✅ Bilan des vues et des candidatures\n\nFaites-nous confiance pour votre prochain recrutement 🤝\n\n${contactLines}`,
+          )}\n\n🤝 Faites confiance à Carrières RDC pour vos recrutements\n✅ Mise en ligne en moins de 24 h\n✅ Relais sur Facebook, WhatsApp et TikTok\n✅ Bilan des vues et des candidatures\n\nFaites-nous confiance pour votre prochain recrutement 🤝\n\n${contactLines}`,
           "Publiez votre offre : www.carrieresrdc.com/recruteurs",
           "#Recrutement #EmploiRDC #RH #RDC",
         ),
@@ -399,8 +398,8 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
           "",
         ],
         points: [
-          "Votre page entreprise, avec logo et offres",
-          "Badge « Organisation vérifiée »",
+          "Faites confiance à Carrières RDC, votre partenaire emploi",
+          "Votre page entreprise et le badge « Organisation vérifiée »",
           "Vos offres « à la une » et relayées sur nos réseaux",
           "Un bilan des vues et des candidatures",
         ],
@@ -414,11 +413,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
               "🤝 VOTRE ORGANISATION MÉRITE D’ÊTRE VUE PAR LES MEILLEURS TALENTS.\n\nDevenez partenaire de Carrières RDC : votre marque employeur mise en avant, vos offres relayées partout en RDC.",
             ],
             week,
-          )}\n\n✅ Votre page entreprise, avec logo et offres\n✅ Le badge « Organisation vérifiée »\n✅ Vos offres « à la une » et relayées sur nos réseaux\n✅ Un bilan des vues et des candidatures${
-            launch
-              ? "\n\n🎁 Signez dès maintenant : la publication reste offerte jusqu’au 31 décembre 2026, et la convention ne prend effet qu’au 1er janvier 2027."
-              : ""
-          }\n\nÉcrivez-nous pour en parler :\n${contactLines}`,
+          )}\n\n🤝 Faites confiance à Carrières RDC, votre partenaire pour l’emploi en RDC\n✅ Votre page entreprise, avec logo et offres\n✅ Le badge « Organisation vérifiée »\n✅ Vos offres « à la une » et relayées sur nos réseaux\n✅ Un bilan des vues et des candidatures\n\nÉcrivez-nous pour en parler :\n${contactLines}`,
           "www.carrieresrdc.com/recruteurs",
           "#Partenariat #Recrutement #EmploiRDC #RDC",
         ),
@@ -434,7 +429,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
           "",
         ],
         points: [
-          ...(launch ? ["Publication offerte jusqu’au 31 décembre 2026"] : []),
+          "Faites-nous confiance pour remplir vos sessions",
           "Vue par des candidats qui veulent progresser",
           "Relayée sur Facebook, WhatsApp et TikTok",
           "Bilan des vues et des inscriptions",
@@ -449,7 +444,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
               "🎓 UNE FORMATION, UN SÉMINAIRE, UN ATELIER À ANNONCER ?\n\nInformatique, gestion, langues, comptabilité, santé, entrepreneuriat… Publiez-la sur Carrières RDC avec ses dates, son lieu, son prix et le lien d’inscription : nous la partageons sur nos réseaux.",
             ],
             week,
-          )}\n\n${freeLine}✅ Publiée dans nos annonces « Formation »\n✅ Relayée sur Facebook, WhatsApp et TikTok\n✅ Bilan des vues et des clics « S’inscrire »\n\nEnvoyez-nous le programme de votre formation, nous nous occupons du reste 🤝\n\n${contactLines}`,
+          )}\n\n🤝 Faites confiance à Carrières RDC pour faire connaître vos formations\n✅ Publiée dans nos annonces « Formation »\n✅ Relayée sur Facebook, WhatsApp et TikTok\n✅ Bilan des vues et des clics « S’inscrire »\n\nEnvoyez-nous le programme de votre formation, nous nous occupons du reste 🤝\n\n${contactLines}`,
           "Publiez votre formation : www.carrieresrdc.com/recruteurs",
           "#Formation #RenforcementDesCapacites #EmploiRDC #RDC",
         ),
@@ -480,7 +475,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
           "",
         ],
         points: [
-          ...(launch ? ["Publication offerte jusqu’au 31 décembre 2026"] : []),
+          "Faites-nous confiance pour diffuser vos marchés",
           "Vu par les fournisseurs de toute la RDC",
           "Dossier et date limite bien visibles",
           "Relayé sur Facebook, WhatsApp et TikTok",
@@ -495,7 +490,7 @@ export function promoText(theme: PromoTheme, date: Date, offers: PromoOffer[] = 
               "📑 VOTRE APPEL D’OFFRES MÉRITE LES MEILLEURS PRESTATAIRES.\n\nNe le laissez pas circuler dans un seul groupe : sur Carrières RDC, il est consultable par les entreprises et consultants de tout le pays, avec son dossier et sa date limite.",
             ],
             week,
-          )}\n\n${freeLine}✅ Mise en ligne rapide, après vérification\n✅ Dossier téléchargeable et date limite bien visible\n✅ Relais sur Facebook, WhatsApp et TikTok\n\nEnvoyez-nous votre avis, nous nous occupons du reste 🤝\n\n${contactLines}`,
+          )}\n\n🤝 Faites confiance à Carrières RDC pour diffuser vos appels d’offres\n✅ Mise en ligne rapide, après vérification\n✅ Dossier téléchargeable et date limite bien visible\n✅ Relais sur Facebook, WhatsApp et TikTok\n\nEnvoyez-nous votre avis, nous nous occupons du reste 🤝\n\n${contactLines}`,
           "Publiez votre appel d’offres : www.carrieresrdc.com/recruteurs",
           "#AppelDOffres #MarchesPublics #RDC #Kinshasa",
         ),
