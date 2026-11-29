@@ -6,7 +6,7 @@ import {
   CircleCheck,
   Clock,
   FileText,
-  Gift,
+  Handshake,
   Globe,
   Inbox,
   Mail,
@@ -14,17 +14,16 @@ import {
   MessagesSquare,
   Phone,
   Search,
-  Star,
 } from "lucide-react";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import { SOCIAL_NETWORKS } from "../components/SocialLinks";
-import { CONTACT_EMAIL, CONTACT_PHONE, FEATURED_PLANS } from "../lib/api";
+import { CONTACT_EMAIL, CONTACT_PHONE } from "../lib/api";
 
 export const metadata: Metadata = {
   title: "Recruteurs et partenaires — Carrières RDC",
   description:
-    "Publiez vos offres d’emploi, annonces et appels d’offres sur Carrières RDC : mise en ligne en moins de 24 h, relais sur nos réseaux, publication offerte jusqu’au 31 décembre 2026.",
+    "Publiez vos offres d’emploi, annonces et appels d’offres sur Carrières RDC : mise en ligne en moins de 24 h, relais sur Facebook, WhatsApp et TikTok, et bilan des vues et des candidatures.",
   alternates: { canonical: "/recruteurs" },
 };
 
@@ -86,7 +85,7 @@ export default function RecruitersPage() {
             </p>
             <ul className="pub-about-badges">
               <li><Clock size={15} aria-hidden="true" /> En ligne en moins de 24 h</li>
-              <li><Gift size={15} aria-hidden="true" /> Offert jusqu’au 31 décembre 2026</li>
+              <li><Handshake size={15} aria-hidden="true" /> Faites-nous confiance</li>
               <li><BadgeCheck size={15} aria-hidden="true" /> Sans engagement</li>
             </ul>
           </div>
@@ -121,45 +120,21 @@ export default function RecruitersPage() {
           </section>
 
           <section className="pub-about-offer" aria-labelledby="price-title">
-            <span className="pub-about-icon is-gold" aria-hidden="true"><Gift size={22} /></span>
+            <span className="pub-about-icon is-gold" aria-hidden="true"><Handshake size={22} /></span>
             <div>
-              <h2 id="price-title">Tarifs : offre de lancement</h2>
+              <h2 id="price-title">Faites-nous confiance</h2>
               <p>
-                Carrières RDC est en pleine croissance. Pour son lancement, <strong>la publication est offerte à toutes les
-                organisations pendant les 3 premiers mois d’existence du site, jusqu’au 31 décembre 2026</strong>.
+                Entreprises, ONG et institutions confient leurs recrutements à Carrières RDC : chaque offre est{" "}
+                <strong>vérifiée, mise en ligne rapidement et relayée sur nos réseaux</strong>, et vous suivez ses résultats.
               </p>
               <p>
-                À partir du <strong>1er janvier 2027</strong>, la publication se fera dans le cadre d’une convention de partenariat,
-                que vous êtes libre de signer ou non.
+                La publication se fait dans le cadre d’une <strong>convention de partenariat</strong>, adaptée à vos besoins et que
+                vous êtes libre de signer ou non.
               </p>
               <p className="pub-about-note">
                 <CircleCheck size={15} aria-hidden="true" /> Aucun service payant n’est engagé sans votre accord écrit.
               </p>
             </div>
-          </section>
-
-          <section className="rec-pricing" aria-labelledby="featured-title">
-            <span className="pub-about-icon is-gold" aria-hidden="true"><Star size={22} /></span>
-            <h2 className="pub-about-title" id="featured-title">Mettez votre offre « à la une »</h2>
-            <p className="rec-pricing-lead">
-              Pour un recrutement urgent ou un profil rare : votre offre passe <strong>en tête des listes</strong> de Carrières RDC,
-              avec un <strong>badge doré</strong>, et <strong>en premier dans nos alertes e-mail</strong>. Le résultat apparaît dans
-              votre bilan.
-            </p>
-            <div className="rec-pricing-grid">
-              {FEATURED_PLANS.map((plan) => (
-                <article key={plan.days} className={`rec-pricing-card${plan.days === 14 ? " is-popular" : ""}`}>
-                  {plan.days === 14 && <span className="rec-pricing-badge">Le plus choisi</span>}
-                  <h3>{plan.days} jours</h3>
-                  <p className="rec-pricing-price">{plan.price} $</p>
-                  <p className="rec-pricing-unit">{(plan.price / plan.days).toFixed(2).replace(".", ",")} $ par jour</p>
-                </article>
-              ))}
-            </div>
-            <p className="pub-about-note">
-              <CircleCheck size={15} aria-hidden="true" /> Demandez-la depuis votre espace recruteur ou contactez-nous. Paiement par
-              Mobile Money ou virement ; la mise en avant commence à réception.
-            </p>
           </section>
 
           <section className="pub-about-contact" aria-labelledby="contact-title">

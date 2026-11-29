@@ -625,19 +625,7 @@ html.is-scrolled .pub-header { background: rgba(255, 255, 255, .98); box-shadow:
 .rec-plan.is-active { background: #fff7d6; border-color: #ecc54a; }
 .rec-plan:focus-within { box-shadow: 0 0 0 3px rgba(217, 164, 0, .25); }
 
-.rec-pricing { background: linear-gradient(180deg, #fffaf0 0%, #ffffff 100%); border: 1px solid #f0d27a; border-radius: 22px; display: flex; flex-direction: column; gap: 14px; padding: 30px; }
-.rec-pricing .pub-about-title { margin: 0; }
-.rec-pricing-lead { color: var(--pub-muted); font-size: 15px; line-height: 1.6; margin: 0; max-width: 720px; }
-.rec-pricing-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0; }
-.rec-pricing-card { background: #fff; border: 1px solid var(--pub-border); border-radius: 18px; padding: 22px 18px; position: relative; text-align: center; }
-.rec-pricing-card h3 { color: var(--pub-dark); font-size: 17px; margin: 0; }
-.rec-pricing-price { color: var(--pub-navy); font-size: 38px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 2px; }
-.rec-pricing-unit { color: var(--pub-muted); font-size: 13px; margin: 0; }
-.rec-pricing-card.is-popular { border: 2px solid #ecc54a; box-shadow: 0 14px 34px rgba(217, 164, 0, .18); }
-.rec-pricing-badge { background: linear-gradient(135deg, #f0b90b 0%, #d9a400 100%); border-radius: 999px; color: #06214a; font-size: 12px; font-weight: 800; left: 50%; padding: 4px 12px; position: absolute; top: -12px; transform: translateX(-50%); white-space: nowrap; }
 @media (max-width: 620px) {
-  .rec-pricing { padding: 22px 18px; }
-  .rec-pricing-grid { gap: 18px; grid-template-columns: 1fr; }
   .rec-plan span { font-size: 19px; }
 }
 /* En-tête sur écran moyen, administrateur connecté : le lien « Administration » se réduit à son icône. */

@@ -67,7 +67,6 @@ html[data-theme="dark"] .pub-about-card,
 html[data-theme="dark"] .pub-tile,
 html[data-theme="dark"] .rec-card,
 html[data-theme="dark"] .rec-kpis div,
-html[data-theme="dark"] .rec-pricing-card,
 html[data-theme="dark"] .pub-empty {
   background: var(--pub-card);
   border-color: var(--pub-border);
@@ -118,8 +117,6 @@ html[data-theme="dark"] ::placeholder { color: #7d8eaa; }
 html[data-theme="dark"] .home-newsletter { background: linear-gradient(100deg, #2b2208 0%, #3a2d0a 100%); border-color: #5c4710; }
 html[data-theme="dark"] .home-newsletter h2 { color: #fff3c4; }
 html[data-theme="dark"] .home-newsletter p { color: #e2d3a1; }
-html[data-theme="dark"] .rec-pricing { background: linear-gradient(180deg, #2a2108 0%, #121f38 100%); border-color: #5c4710; }
-html[data-theme="dark"] .rec-pricing-price { color: #ffd860; }
 html[data-theme="dark"] .rec-plan { border-color: #2c3f62; }
 html[data-theme="dark"] .rec-plan strong { color: #f2f6fc; }
 html[data-theme="dark"] .rec-plan.is-active { background: #3a2d0a; border-color: #d9a400; }
