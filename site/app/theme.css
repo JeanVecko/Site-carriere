@@ -1101,3 +1101,16 @@ span.pub-company-logo { align-items: center; display: inline-flex; font-weight: 
   .pub-article-body { font-size: 16px; }
   .pub-article-body h2 { font-size: 20.5px; }
 }
+
+/* ----- Page Formations : encadré pour les centres de formation ----- */
+.pub-train-cta { align-items: center; background: linear-gradient(135deg, var(--pub-navy) 0%, var(--pub-navy-2) 100%); border-radius: var(--pub-radius); color: #fff; display: flex; flex-wrap: wrap; gap: 18px 24px; margin-bottom: 56px; margin-top: 8px; padding: 26px 28px; }
+.pub-train-cta > div { flex: 1; min-width: 240px; }
+.pub-train-cta h2 { color: #fff; font-size: 21px; margin: 0 0 6px; }
+.pub-train-cta p { color: #d7e2f4; font-size: 14.5px; margin: 0; }
+.pub-train-cta-icon { align-items: center; background: rgba(240, 185, 11, .16); border-radius: 14px; color: var(--pub-gold-2); display: inline-flex; flex-shrink: 0; height: 54px; justify-content: center; width: 54px; }
+@media (max-width: 640px) {
+  .pub-train-cta { padding: 22px 20px; }
+  .pub-train-cta .pub-btn { justify-content: center; width: 100%; }
+}
+html[data-theme="dark"] .pub-train-cta { background: linear-gradient(135deg, #13213d 0%, #1a2d52 100%); border: 1px solid #2c4170; }
+.home-trainings { margin-bottom: 56px; margin-top: 8px; }

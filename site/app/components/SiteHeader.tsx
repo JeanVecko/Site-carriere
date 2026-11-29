@@ -12,9 +12,11 @@ const LINKS = [
   { href: "/offres", label: "Offres d’emploi", extra: false },
   { href: "/annonces", label: "Annonces", extra: false },
   { href: "/appels-offres", label: "Appels d’offres", extra: false },
+  { href: "/formations", label: "Formations", extra: false },
   // Masqué dans la barre des écrans moyens (trop serrée), toujours présent dans le menu mobile et le pied de page.
   { href: "/conseils", label: "Conseils", extra: true },
-  { href: "/a-propos", label: "À propos", extra: true },
+  // Trop de liens pour la barre : « À propos » reste dans le menu mobile et le pied de page.
+  { href: "/a-propos", label: "À propos", extra: true, menuOnly: true },
 ];
 
 // Lien « Administration » visible seulement quand l'administrateur est connecté dans cet onglet.
@@ -63,7 +65,7 @@ export default function SiteHeader({ active }: { active?: string } = {}) {
     <Link
       key={link.href}
       href={link.href}
-      className={[isActive(link.href) ? "is-active" : "", link.extra ? "pub-nav-extra" : ""].join(" ").trim() || undefined}
+      className={[isActive(link.href) ? "is-active" : "", link.extra ? "pub-nav-extra" : "", "menuOnly" in link ? "pub-nav-menu-only" : ""].join(" ").trim() || undefined}
       aria-current={isActive(link.href) ? "page" : undefined}
       onClick={() => setOpen(false)}
     >
@@ -95,8 +97,8 @@ export default function SiteHeader({ active }: { active?: string } = {}) {
             <SavedCount />
           </Link>
           <ThemeToggle />
-          <Link className="pub-btn pub-btn-gold" href="/recruteurs">
-            <Megaphone size={16} /> Publier une offre
+          <Link className="pub-btn pub-btn-gold pub-header-publish" href="/recruteurs" title="Publier une offre">
+            <Megaphone size={16} /> <span>Publier une offre</span>
           </Link>
           <button
             type="button"

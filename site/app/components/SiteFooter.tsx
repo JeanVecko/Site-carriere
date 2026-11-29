@@ -51,6 +51,7 @@ export default function SiteFooter({ withContact = false }: { withContact?: bool
             <li><Link href="/entreprises">Entreprises qui recrutent</Link></li>
             <li><Link href="/conseils">Conseils carrière</Link></li>
             <li><Link href="/annonces">Annonces</Link></li>
+            <li><Link href="/formations">Formations</Link></li>
             <li><Link href="/appels-offres">Appels d’offres</Link></li>
             <li><Link href="/recruteurs">Publier une offre</Link></li>
             <li><Link href="/espace-recruteur">Espace recruteur</Link></li>

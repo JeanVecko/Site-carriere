@@ -294,6 +294,10 @@ export const CONTRACT_TYPES =["CDI", "CDD", "Stage", "Consultance", "Temps parti
 // Pour une annonce (formation, événement…), le champ « type » décrit la nature de l'annonce, pas un contrat.
 export const ANNOUNCE_TYPES = ["Formation", "Séminaire / Conférence", "Événement", "Bourse d’études", "Concours", "Avis / Communiqué", "Autre"];
 
+// Page /formations : les annonces de type « Formation » et « Séminaire / Conférence ».
+export const TRAINING_TYPES = ["Formation", "Séminaire / Conférence"];
+export const isTraining = (item: Announcement) => item.category === "Annonce" && TRAINING_TYPES.includes(item.contract_type || "");
+
 // Vocabulaire propre à chaque catégorie (formulaire d'administration et page publique) :
 // une formation ou un événement ne se « postule » pas et n'a pas de « salaire ».
 export type CategoryTerms = {

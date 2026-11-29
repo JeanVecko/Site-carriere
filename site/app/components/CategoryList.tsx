@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Bell, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
-import { Announcement, apiRequest, decodeEntities, isExpired } from "../lib/api";
+import { Announcement, apiRequest, decodeEntities, isExpired, isTraining } from "../lib/api";
 import OfferRow from "./OfferRow";
 import AnnouncementTile from "./AnnouncementTile";
 import { cityHref } from "../lib/cities";
@@ -24,6 +24,14 @@ const CATEGORIES: Record<string, { value: string; title: string; intro: string; 
     noun: "annonce",
     plural: "annonces",
   },
+  // Page /formations : les annonces de type « Formation » et « Séminaire / Conférence ».
+  trainings: {
+    value: "Annonce",
+    title: "Formations",
+    intro: "Formations, séminaires et renforcement des capacités proposés par les centres, écoles et formateurs en RDC.",
+    noun: "formation",
+    plural: "formations",
+  },
   tenders: {
     value: "Appel d’offre",
     title: "Appels d’offres",
@@ -41,6 +49,18 @@ const PERIODS = [
 ] as const;
 
 const PAGE_SIZE = 12;
+
+
+// Prix d'une formation, d'après le champ « Prix / frais » (vide = non précisé).
+const PRICES = [
+  { value: "free", label: "Gratuite" },
+  { value: "paid", label: "Payante" },
+] as const;
+function priceOf(item: Announcement): "" | "free" | "paid" {
+  const text = decodeEntities(item.salary || "").trim().toLowerCase();
+  if (!text) return "";
+  return /gratuit|free|offert|sans frais/.test(text) ? "free" : "paid";
+}
 
 // Ville = première partie de la localisation (« Kinshasa · Gombe » → « Kinshasa »).
 function cityOf(item: Announcement): string {
@@ -63,7 +83,8 @@ export type CityPlace = { name: string; slug: string; others: Array<{ name: stri
 export default function CategoryList({ category, initialItems, place }: { category: string; initialItems?: Announcement[]; place?: CityPlace }) {
   const config = CATEGORIES[category];
   // Les annonces s'affichent en grille de cartes avec image ; offres et appels d'offres en liste.
-  const isGrid = category === "notices";
+  const trainings = category === "trainings";
+  const isGrid = category === "notices" || trainings;
   // Liste fournie par le serveur (affichage immédiat, tenue à jour à chaque publication). L'API n'est appelée
   // depuis le navigateur que si cette liste manque : chaque visite ne réveille donc plus la base de données.
   const [items, setItems] = useState<Announcement[] | null>(initialItems ?? null);
@@ -73,7 +94,9 @@ export default function CategoryList({ category, initialItems, place }: { catego
   const [contracts, setContracts] = useState<string[]>(params.get("contrat") ? [params.get("contrat")!] : []);
   const [city, setCity] = useState(params.get("ville") ?? "");
   const [period, setPeriod] = useState<(typeof PERIODS)[number]["value"]>("all");
-  const [sort, setSort] = useState<"recent" | "deadline">("recent");
+  const [price, setPrice] = useState<"" | "free" | "paid">("");
+  // Les formations : date limite d'inscription la plus proche d'abord.
+  const [sort, setSort] = useState<"recent" | "deadline">(trainings ? "deadline" : "recent");
   const [shown, setShown] = useState(PAGE_SIZE);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Heure de référence pour le filtre « date de publication » (fixée au chargement des offres).
@@ -91,7 +114,8 @@ export default function CategoryList({ category, initialItems, place }: { catego
       .catch(() => setItems((current) => current ?? []));
   }, [config.value, hasInitial]);
 
-  const all = useMemo(() => items || [], [items]);
+  const all = useMemo(() => (items || []).filter((item) => !trainings || isTraining(item)), [items, trainings]);
+  const priceCounts = useMemo(() => countBy(all, priceOf), [all]);
   const contractCounts = useMemo(() => countBy(all, (item) => item.contract_type || ""), [all]);
   const cityCounts = useMemo(() => countBy(all, cityOf), [all]);
 
@@ -100,6 +124,7 @@ export default function CategoryList({ category, initialItems, place }: { catego
   const filtered = all
     .filter((item) => contracts.length === 0 || contracts.includes(item.contract_type || ""))
     .filter((item) => !city || cityOf(item) === city)
+    .filter((item) => !price || priceOf(item) === price)
     .filter((item) => maxDays === Infinity || (item.created_at && loadedAt - new Date(item.created_at).getTime() <= maxDays * 86_400_000))
     .filter((item) => decodeEntities(`${item.title} ${item.company} ${item.location} ${item.description}`).toLowerCase().includes(needle))
     .sort((a, b) => {
@@ -116,7 +141,7 @@ export default function CategoryList({ category, initialItems, place }: { catego
       return String(b.created_at).localeCompare(String(a.created_at));
     });
   const openCount = filtered.filter((item) => !isExpired(item)).length;
-  const activeFilters = contracts.length + (city ? 1 : 0) + (period !== "all" ? 1 : 0);
+  const activeFilters = contracts.length + (city ? 1 : 0) + (period !== "all" ? 1 : 0) + (price ? 1 : 0);
 
   const resetPaging = () => setShown(PAGE_SIZE);
   const toggleContract = (value: string) => {
@@ -127,6 +152,7 @@ export default function CategoryList({ category, initialItems, place }: { catego
     setContracts([]);
     setCity("");
     setPeriod("all");
+    setPrice("");
     resetPaging();
   };
 
@@ -155,7 +181,7 @@ export default function CategoryList({ category, initialItems, place }: { catego
               <Search size={18} aria-hidden="true" />
               <input
                 type="search"
-                placeholder="Poste, entreprise, mot-clé…"
+                placeholder={trainings ? "Informatique, gestion, anglais, centre…" : "Poste, entreprise, mot-clé…"}
                 aria-label={`Rechercher parmi les ${config.title.toLowerCase()}`}
                 value={search}
                 onChange={(event) => {
@@ -204,14 +230,34 @@ export default function CategoryList({ category, initialItems, place }: { catego
             )}
           </div>
 
-          {!isGrid && contractCounts.length > 0 && (
+          {(!isGrid || (trainings && contractCounts.length > 1)) && contractCounts.length > 0 && (
             <fieldset>
-              <legend>Type de contrat</legend>
+              <legend>{trainings ? "Type" : "Type de contrat"}</legend>
               {contractCounts.map(([value, count]) => (
                 <label key={value} className="pub-check">
                   <input type="checkbox" checked={contracts.includes(value)} onChange={() => toggleContract(value)} />
                   <span>{value}</span>
                   <em>{count}</em>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
+          {trainings && priceCounts.length > 0 && (
+            <fieldset>
+              <legend>Prix</legend>
+              {PRICES.filter((entry) => priceCounts.some(([value]) => value === entry.value)).map((entry) => (
+                <label key={entry.value} className="pub-check">
+                  <input
+                    type="checkbox"
+                    checked={price === entry.value}
+                    onChange={() => {
+                      setPrice((current) => (current === entry.value ? "" : entry.value));
+                      resetPaging();
+                    }}
+                  />
+                  <span>{entry.label}</span>
+                  <em>{priceCounts.find(([value]) => value === entry.value)?.[1]}</em>
                 </label>
               ))}
             </fieldset>
@@ -299,6 +345,11 @@ export default function CategoryList({ category, initialItems, place }: { catego
                   {city} <X size={13} />
                 </button>
               )}
+              {price && (
+                <button type="button" onClick={() => setPrice("")}>
+                  {PRICES.find((entry) => entry.value === price)!.label} <X size={13} />
+                </button>
+              )}
               {period !== "all" && (
                 <button type="button" onClick={() => setPeriod("all")}>
                   {PERIODS.find((entry) => entry.value === period)!.label} <X size={13} />
@@ -315,7 +366,7 @@ export default function CategoryList({ category, initialItems, place }: { catego
             </ul>
           ) : filtered.length === 0 ? (
             <div className="pub-empty">
-              <p>Aucun résultat ne correspond à votre recherche.</p>
+              <p>{trainings && all.length === 0 ? "Aucune formation en cours pour le moment. Revenez bientôt !" : "Aucun résultat ne correspond à votre recherche."}</p>
               {(activeFilters > 0 || search) && (
                 <button
                   type="button"

@@ -6,7 +6,8 @@ import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import OfferRow from "./components/OfferRow";
 import SplashScreen from "./components/SplashScreen";
-import { CONTRACT_TYPES, isExpired } from "./lib/api";
+import { CONTRACT_TYPES, isExpired, isTraining } from "./lib/api";
+import AnnouncementTile from "./components/AnnouncementTile";
 import ArticleCard from "./components/ArticleCard";
 import { fetchAnnouncements, fetchArticles } from "./lib/server";
 import { cityHref, citiesWithJobs } from "./lib/cities";
@@ -24,6 +25,11 @@ export default async function Home() {
   const jobs = open.filter((item) => item.category === "Offre d’emploi");
   // Les 5 dernières offres d’emploi encore ouvertes (l’API trie de la plus récente à la plus ancienne).
   const latest = jobs.slice(0, 5);
+  // Formations ouvertes : la date limite d'inscription la plus proche d'abord.
+  const trainings = open
+    .filter(isTraining)
+    .sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"))
+    .slice(0, 3);
   const cityCounts = new Map<string, number>();
   for (const item of jobs) {
     const city = cityOf(item.location);
@@ -154,6 +160,26 @@ export default async function Home() {
                 </Link>
               </li>
             </ul>
+          </section>
+        )}
+
+        {/* ----- Formations à venir ----- */}
+        {trainings.length > 0 && (
+          <section className="pub-container home-trainings" aria-labelledby="trainings-title">
+            <header className="home-title">
+              <h2 id="trainings-title">Formations à venir</h2>
+              <p>Renforcez vos compétences : formations et séminaires ouverts aux inscriptions.</p>
+            </header>
+            <ul className="pub-tiles">
+              {trainings.map((item) => (
+                <AnnouncementTile key={String(item.id)} item={item} />
+              ))}
+            </ul>
+            <div className="pub-more">
+              <Link className="pub-btn pub-btn-outline" href="/formations">
+                Toutes les formations <ArrowRight size={16} />
+              </Link>
+            </div>
           </section>
         )}
 

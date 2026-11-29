@@ -518,7 +518,19 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing
 }
 
 /* Lien « À propos » : visible dans la barre seulement quand il y a la place. */
-@media (max-width: 1120px) { .pub-nav .pub-nav-extra { display: none; } }
+/* La barre garde 4 liens (Formations comprise) ; Conseils s’y ajoute à partir de 1181 px. */
+.pub-nav .pub-nav-menu-only { display: none; }
+@media (max-width: 1180px) { .pub-nav .pub-nav-extra { display: none; } }
+/* Écrans moyens : liens plus serrés, slogan masqué, bouton « Publier » réduit à son icône. */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .pub-nav { margin-left: 6px; }
+  .pub-nav a { font-size: 13.5px; padding: 9px 8px; }
+  .pub-brand small { display: none; }
+  .pub-header-publish { padding-left: 11px; padding-right: 11px; }
+  .pub-header-publish span { border: 0; clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+}
+/* Juste au-dessus du menu mobile : le logo seul. */
+@media (min-width: 861px) and (max-width: 980px) { .pub-brand > span { display: none; } }
 
 /* ----- Alertes e-mail ----- */
 .pub-alert-card { background: var(--pub-card); border: 1px solid var(--pub-border); border-radius: var(--pub-radius); box-shadow: var(--pub-shadow); padding: 26px; }
