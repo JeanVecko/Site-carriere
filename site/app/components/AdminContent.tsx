@@ -777,8 +777,7 @@ type StatsArchive = {
 };
 
 // Correction des totaux : ajouter les consultations d'offres supprimées avant la mise en place de l'archive.
-function StatsCorrection({ archive, onChange }: { archive: StatsArchive; onChange: (value: StatsArchive) => void }) {
-  const [open, setOpen] = useState(false);
+function StatsCorrection({ archive, onChange, onClose }: { archive: StatsArchive; onChange: (value: StatsArchive) => void; onClose: () => void }) {
   const [views, setViews] = useState("");
   const [applies, setApplies] = useState("");
   const [busy, setBusy] = useState(false);
@@ -798,7 +797,6 @@ function StatsCorrection({ archive, onChange }: { archive: StatsArchive; onChang
       onChange(await apiRequest<StatsArchive>("/admin/stats/archive/adjustments", { method: "POST", headers: adminHeaders(), body: JSON.stringify(body) }));
       setViews("");
       setApplies("");
-      setOpen(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Correction impossible.");
     } finally {
@@ -819,17 +817,14 @@ function StatsCorrection({ archive, onChange }: { archive: StatsArchive; onChang
 
   return (
     <div className="adm-stats-fix">
-      <p>
-        Les consultations et les clics des offres supprimées restent comptés dans ces totaux
-        {archive.offers > 0 ? ` (${archive.offers} offre${archive.offers > 1 ? "s" : ""} supprimée${archive.offers > 1 ? "s" : ""} depuis la mise en place)` : ""}.{" "}
-        {!open && (
-          <button type="button" className="adm-stats-fix-link" onClick={() => setOpen(true)}>
-            Corriger les totaux
-          </button>
-        )}
-      </p>
-      {open && (
-        <form onSubmit={save} className="adm-stats-fix-form">
+      <header className="adm-stats-fix-head">
+        <strong>Corriger les totaux</strong>
+        <button type="button" className="adm-stats-fix-link" onClick={onClose}>
+          Fermer
+        </button>
+      </header>
+      <p>Les consultations et les clics des offres supprimées restent comptés dans les totaux. Ces corrections ne sont visibles qu’ici.</p>
+      <form onSubmit={save} className="adm-stats-fix-form">
           <label>
             <span>Consultations à ajouter</span>
             <input inputMode="numeric" value={views} onChange={(event) => setViews(event.target.value)} placeholder="Ex. 1000" />
@@ -842,12 +837,11 @@ function StatsCorrection({ archive, onChange }: { archive: StatsArchive; onChang
             <button type="submit" className="adm-btn adm-btn-primary" disabled={busy}>
               Ajouter
             </button>
-            <button type="button" className="adm-btn" onClick={() => setOpen(false)} disabled={busy}>
-              Annuler
+            <button type="button" className="adm-btn" onClick={onClose} disabled={busy}>
+              Fermer
             </button>
           </div>
-        </form>
-      )}
+      </form>
       {error && <p className="adm-stats-fix-error">{error}</p>}
       {archive.adjustments.length > 0 && (
         <ul className="adm-stats-fix-list">
@@ -888,31 +882,36 @@ function DashboardHome({
     .filter((item) => item.deadline && !isExpired(item))
     .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))
     .slice(0, 5);
+  const [fixing, setFixing] = useState(false);
   const cards = [
     { label: "Offres en ligne", value: stats.open, icon: BriefcaseBusiness, tone: "blue" },
     { label: "Offres expirées", value: stats.expired, icon: CalendarClock, tone: "amber" },
-    { label: "Consultations d’offres", value: stats.views, icon: Eye, tone: "green", kept: archive?.views || 0 },
-    { label: "Clics « Postuler »", value: stats.applies, icon: MousePointerClick, tone: "blue", kept: archive?.applies || 0 },
+    { label: "Consultations d’offres", value: stats.views, icon: Eye, tone: "green", editable: true },
+    { label: "Clics « Postuler »", value: stats.applies, icon: MousePointerClick, tone: "blue" },
     { label: "Messages reçus", value: stats.messages, icon: Mail, tone: "violet" },
   ];
 
   return (
     <>
       <section className="adm-kpis" aria-label="Indicateurs">
-        {cards.map(({ label, value, icon: Icon, tone, kept }) => (
+        {cards.map(({ label, value, icon: Icon, tone, editable }) => (
           <article key={label} className={`adm-kpi adm-kpi-${tone}`}>
+            {editable && archive && (
+              <button type="button" className="adm-kpi-edit" title="Corriger les totaux" aria-label="Corriger les totaux" onClick={() => setFixing((value) => !value)}>
+                <Pencil size={13} />
+              </button>
+            )}
             <span className="adm-kpi-icon">
               <Icon size={20} />
             </span>
             <div>
               <strong>{loading ? "—" : value.toLocaleString("fr-FR")}</strong>
               <span>{label}</span>
-              {!loading && kept ? <small className="adm-kpi-kept">dont {kept.toLocaleString("fr-FR")} d’offres supprimées</small> : null}
             </div>
           </article>
         ))}
       </section>
-      {archive && <StatsCorrection archive={archive} onChange={onArchiveChange} />}
+      {archive && fixing && <StatsCorrection archive={archive} onChange={onArchiveChange} onClose={() => setFixing(false)} />}
 
       <SocialToday onOpen={() => goTo("social")} />
 
