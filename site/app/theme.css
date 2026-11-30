@@ -1102,3 +1102,23 @@ span.pub-company-logo { align-items: center; display: inline-flex; font-weight: 
 }
 html[data-theme="dark"] .pub-train-cta { background: linear-gradient(135deg, #13213d 0%, #1a2d52 100%); border: 1px solid #2c4170; }
 .home-trainings { margin-bottom: 56px; margin-top: 8px; }
+
+/* ----- Page Recruteurs : Carrières RDC en chiffres ----- */
+.pub-stats { background: linear-gradient(135deg, var(--pub-navy-3) 0%, var(--pub-navy) 60%, var(--pub-navy-2) 100%); border-radius: 22px; color: #fff; overflow: hidden; padding: 34px 32px 30px; position: relative; }
+.pub-stats::after { background: radial-gradient(circle, rgba(240, 185, 11, .25) 0%, rgba(240, 185, 11, 0) 70%); content: ""; height: 360px; pointer-events: none; position: absolute; right: -90px; top: -140px; width: 360px; }
+.pub-stats h2 { color: #fff; font-size: 26px; margin: 0 0 4px; position: relative; }
+.pub-stats h2 em { color: var(--pub-gold-2); font-style: normal; }
+.pub-stats > p { color: #c9d6ea; font-size: 14.5px; margin: 0 0 22px; position: relative; }
+.pub-stats-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; position: relative; }
+.pub-stats-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pub-stats-grid.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pub-stats-grid.is-1 { grid-template-columns: minmax(0, 1fr); }
+.pub-stats-grid li { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; display: flex; flex-direction: column; gap: 4px; opacity: 0; padding: 18px 18px 16px; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
+.pub-stats-grid li.is-in { opacity: 1; transform: none; }
+.pub-stats-icon { align-items: center; background: rgba(240, 185, 11, .16); border-radius: 12px; color: var(--pub-gold-2); display: inline-flex; height: 42px; justify-content: center; margin-bottom: 6px; width: 42px; }
+.pub-stats-grid strong { color: #fff; font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.pub-stats-grid li > span:last-child { color: #c9d6ea; font-size: 14px; }
+@media (max-width: 860px) { .pub-stats-grid, .pub-stats-grid.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .pub-stats { padding: 26px 18px 22px; } .pub-stats-grid strong { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { .pub-stats-grid li { opacity: 1; transform: none; transition: none; } }
+html[data-theme="dark"] .pub-stats { border: 1px solid #2c4170; }

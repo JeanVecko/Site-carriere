@@ -1,6 +1,6 @@
 // Fonctions utilisées uniquement côté serveur (pages rendues pour Google, sitemap).
 import { cache } from "react";
-import { API_BASE, type Announcement, type Company, type CompanySummary } from "./api";
+import { API_BASE, type Announcement, type Company, type CompanySummary, type PublicStats } from "./api";
 import type { Article, ArticleSummary } from "./articles";
 
 // Adresse publique du site (liens canoniques, sitemap, partage). En production : le domaine carrieresrdc.com
@@ -71,6 +71,16 @@ export const fetchCompany = cache(async (slug: string): Promise<Company | null> 
 });
 
 // Conseils carrière publiés (liste sans le texte) et un article complet.
+// Totaux publics (page Recruteurs), rafraîchis toutes les heures et dès que l'administrateur change le réglage.
+export async function fetchPublicStats(): Promise<PublicStats> {
+  try {
+    const response = await fetch(`${API_BASE}/stats/public`, { next: { revalidate: 3600 } });
+    return response.ok ? ((await response.json()) as PublicStats) : { enabled: false };
+  } catch {
+    return { enabled: false };
+  }
+}
+
 export async function fetchArticles(limit?: number): Promise<ArticleSummary[]> {
   try {
     const response = await fetch(`${API_BASE}/articles${limit ? `?limit=${limit}` : ""}`, { next: { revalidate: REVALIDATE_SECONDS } });

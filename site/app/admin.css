@@ -620,3 +620,25 @@ html[data-theme="dark"] .adm-social-post.is-done { border-color: #1f5a3a; border
 .adm-stats-fix-head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 4px; }
 .adm-stats-fix-head strong { color: var(--adm-text); font-size: 14px; }
 .adm-stats-fix .adm-stats-fix-form { background: none; border: 0; padding: 0; }
+
+/* ===================== Carrières RDC en chiffres (réglage) ===================== */
+.adm-pubstats { margin-bottom: 20px; }
+.adm-pubstats h2 { align-items: center; display: flex; gap: 8px; }
+.adm-pubstats h2 svg { color: #d9a400; }
+.adm-pubstats-link { align-items: center; color: var(--adm-primary-2); display: inline-flex; font-size: 13px; font-weight: 700; gap: 4px; text-decoration: none; }
+.adm-pubstats-link:hover { text-decoration: underline; }
+.adm-pubstats-switch { align-items: center; cursor: pointer; display: inline-flex; font-size: 14px; font-weight: 700; gap: 10px; margin-bottom: 12px; position: relative; }
+.adm-pubstats-switch input { height: 1px; opacity: 0; position: absolute; width: 1px; }
+.adm-pubstats-track { background: #cfd8e3; border-radius: 999px; flex-shrink: 0; height: 26px; position: relative; transition: background .2s; width: 46px; }
+.adm-pubstats-track::after { background: #fff; border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); content: ""; height: 20px; left: 3px; position: absolute; top: 3px; transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); width: 20px; }
+.adm-pubstats-switch input:checked + .adm-pubstats-track { background: var(--adm-success); }
+.adm-pubstats-switch input:checked + .adm-pubstats-track::after { transform: translateX(20px); }
+.adm-pubstats-switch input:focus-visible + .adm-pubstats-track { box-shadow: 0 0 0 3px rgba(9, 45, 99, .25); }
+.adm-pubstats-list { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.adm-pubstats-list li { background: #f6f8fc; border: 1px solid var(--adm-border); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; opacity: .55; padding: 12px; transition: opacity .15s, border-color .15s; }
+.adm-pubstats-list li.is-on { border-color: #f0d27a; opacity: 1; }
+.adm-pubstats-list label { align-items: center; color: var(--adm-text); cursor: pointer; display: flex; font-size: 13px; font-weight: 600; gap: 8px; }
+.adm-pubstats-list strong { color: var(--adm-text); font-family: 'Space Grotesk', sans-serif; font-size: 22px; }
+.adm-pubstats-note { color: var(--adm-muted); font-size: 12.5px; margin: 10px 0 0; }
+.adm-pubstats-error { color: var(--adm-danger); font-size: 12.5px; margin: 6px 0 0; }
+@media (max-width: 860px) { .adm-pubstats-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

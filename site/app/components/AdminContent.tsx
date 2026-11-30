@@ -38,6 +38,7 @@ import {
   Handshake,
   CalendarDays,
 } from "lucide-react";
+import AdminPublicStats from "./AdminPublicStats";
 import {
   Announcement,
   termsFor,
@@ -914,6 +915,7 @@ function DashboardHome({
       {archive && fixing && <StatsCorrection archive={archive} onChange={onArchiveChange} onClose={() => setFixing(false)} />}
 
       <SocialToday onOpen={() => goTo("social")} />
+      <AdminPublicStats onSaved={refreshPublicSite} />
 
       <div className="adm-grid-chart">
         <section className="adm-card">

@@ -19,6 +19,8 @@ import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import { SOCIAL_NETWORKS } from "../components/SocialLinks";
 import { CONTACT_EMAIL, CONTACT_PHONE } from "../lib/api";
+import { fetchPublicStats } from "../lib/server";
+import PublicStats from "../components/PublicStats";
 
 export const metadata: Metadata = {
   title: "Recruteurs et partenaires — Carrières RDC",
@@ -56,7 +58,10 @@ function WhatsAppIcon() {
   );
 }
 
-export default function RecruitersPage() {
+export const revalidate = 3600;
+
+export default async function RecruitersPage() {
+  const stats = await fetchPublicStats();
   return (
     <>
       <SiteHeader />
@@ -92,6 +97,8 @@ export default function RecruitersPage() {
         </section>
 
         <div className="pub-container pub-about">
+          <PublicStats stats={stats} />
+
           <section aria-labelledby="benefits-title">
             <h2 className="pub-about-title" id="benefits-title">Ce que nous vous offrons</h2>
             <div className="pub-about-grid pub-about-grid-4">

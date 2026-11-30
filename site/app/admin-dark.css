@@ -308,6 +308,18 @@ html[data-theme="dark"] .adm-social-post.is-done {
 html[data-theme="dark"] .adm-stats-fix-form input {
     border: 1px solid #2c4170
 }
+html[data-theme="dark"] .adm-pubstats-track {
+    background: #0f1b33
+}
+html[data-theme="dark"] .adm-pubstats-track::after {
+    background: #121f38
+}
+html[data-theme="dark"] .adm-pubstats-list li {
+    background: #14223d
+}
+html[data-theme="dark"] .adm-pubstats-list li.is-on {
+    border-color: #735f26
+}
 html[data-theme="dark"] .adm-topbar {
     background: linear-gradient(100deg, #121f38 0%, #14243d 45%, #13253e 100%);
     border-bottom: 3px solid #736026

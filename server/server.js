@@ -10,6 +10,22 @@ import ws from 'ws';
 
 neonConfig.webSocketConstructor = ws;
 const app = express();
+// Filet de sécurité : une route asynchrone qui échoue (ex. erreur de base de données) renvoie une erreur 500
+// au lieu d'arrêter tout le serveur. Express 4 ne transmet pas seul ces erreurs au gestionnaire d'erreurs.
+for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+  const original = app[method].bind(app);
+  app[method] = (path, ...handlers) => {
+    if (handlers.length === 0) return original(path); // app.get('réglage')
+    return original(path, ...handlers.map((handler) => (typeof handler === 'function' && handler.length < 4
+      ? (request, response, next) => {
+        try {
+          const result = handler(request, response, next);
+          if (result && typeof result.then === 'function') result.catch(next);
+        } catch (error) { next(error); }
+      }
+      : handler)));
+  };
+}
 const port = Number(process.env.PORT || 10000);
 const jwtSecret = process.env.JWT_SECRET;
 const databaseUrl = process.env.DATABASE_URL;
@@ -240,6 +256,12 @@ async function migrateDatabase() {
     RETURN OLD;
   END
   $fn$`);
+  // Réglages du site modifiables depuis l'administration (ex. bloc « Carrières RDC en chiffres »).
+  await rawQuery(`CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
   await rawQuery('DROP TRIGGER IF EXISTS announcements_archive_stats ON announcements');
   await rawQuery('CREATE TRIGGER announcements_archive_stats BEFORE DELETE ON announcements FOR EACH ROW EXECUTE FUNCTION archive_announcement_stats()');
   // Offres préparées par les recruteurs dans leur espace : jamais publiées sans la validation de l'administrateur.
@@ -2322,12 +2344,14 @@ app.get('/api/admin/recruiters/:id/profile', requireAdmin, safe(async (request, 
   response.json({ slug: o.slug, name: o.name, sectors: COMPANY_SECTORS, published: o.profile ? { ...o.profile, logo: o.logo } : null });
 }));
 
-app.delete('/api/announcements/:id', requireAdmin, async (request, response) => {
+app.delete('/api/announcements/:id', requireAdmin, safe(async (request, response) => {
+  // Identifiant invalide : réponse 404 au lieu d'une erreur de base de données (qui arrêtait le serveur).
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Publication introuvable.' });
   // Vues encore en mémoire écrites d'abord : l'archive des statistiques reçoit les chiffres à jour.
   await flushCounters().catch(() => {});
   await pool.query('DELETE FROM announcements WHERE id = $1', [request.params.id]);
   response.status(204).end();
-});
+}));
 
 app.post('/api/messages', async (request, response) => {
   const values = [clean(request.body.name), clean(request.body.email), clean(request.body.subject), clean(request.body.message)];
@@ -3159,6 +3183,59 @@ app.delete('/api/admin/stats/archive/adjustments/:id', requireAdmin, safe(async 
   if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Correction introuvable.' });
   await pool.query("DELETE FROM stats_archive WHERE id = $1 AND kind = 'adjustment'", [request.params.id]);
   response.json(await statsArchiveSummary());
+}));
+
+// ============ CARRIÈRES RDC EN CHIFFRES (page Recruteurs) ============
+// Masqué par défaut : l'administrateur choisit de l'afficher et quels chiffres montrer. Seuls des totaux sortent.
+const PUBLIC_STATS_DEFAULTS = { enabled: false, views: true, applies: true, offers: true, cities: true };
+const PUBLIC_STATS_KEYS = ['views', 'applies', 'offers', 'cities'];
+async function publicStatsSettings() {
+  const row = (await pool.query("SELECT value FROM site_settings WHERE key = 'public_stats'")).rows[0];
+  return { ...PUBLIC_STATS_DEFAULTS, ...(row ? row.value : {}) };
+}
+// Totaux cumulés : offres actuelles + offres supprimées (archive) + corrections ; jamais surestimés.
+async function publicStatsValues() {
+  await flushCounters().catch(() => {});
+  const [current, archive, cities] = await Promise.all([
+    pool.query('SELECT COUNT(*)::int AS offers, COALESCE(SUM(views), 0)::int AS views, COALESCE(SUM(apply_clicks), 0)::int AS applies FROM announcements'),
+    pool.query("SELECT COALESCE(SUM(views), 0)::int AS views, COALESCE(SUM(apply_clicks), 0)::int AS applies, COUNT(*) FILTER (WHERE kind = 'deleted')::int AS offers FROM stats_archive"),
+    // Ville = début de la localisation (« Kinshasa · Gombe » → kinshasa) ; « Toute la RDC », « À distance »… ne comptent pas.
+    pool.query(`SELECT COUNT(DISTINCT city)::int AS cities FROM (
+      SELECT lower(trim(regexp_replace(location, '\\s*[·,(/-].*$', ''))) AS city FROM announcements WHERE location <> ''
+    ) c WHERE city <> '' AND city !~ '(rdc|congo|distance|télétravail|teletravail|national|plusieurs)'`),
+  ]);
+  const c = current.rows[0], a = archive.rows[0];
+  return { views: c.views + a.views, applies: c.applies + a.applies, offers: c.offers + a.offers, cities: cities.rows[0].cities };
+}
+let publicStatsCache = { at: 0, body: null };
+app.get('/api/stats/public', safe(async (request, response) => {
+  if (Date.now() - publicStatsCache.at > 10 * 60 * 1000 || !publicStatsCache.body) {
+    const settings = await publicStatsSettings();
+    let body = { enabled: false };
+    if (settings.enabled) {
+      const values = await publicStatsValues();
+      body = { enabled: true };
+      for (const key of PUBLIC_STATS_KEYS) if (settings[key]) body[key] = values[key];
+    }
+    publicStatsCache = { at: Date.now(), body };
+  }
+  response.set('Cache-Control', 'public, max-age=300');
+  response.json(publicStatsCache.body);
+}));
+app.get('/api/admin/settings/public-stats', requireAdmin, safe(async (request, response) => {
+  const [settings, values] = await Promise.all([publicStatsSettings(), publicStatsValues()]);
+  response.json({ settings, values });
+}));
+app.put('/api/admin/settings/public-stats', requireAdmin, safe(async (request, response) => {
+  const value = {};
+  for (const key of ['enabled', ...PUBLIC_STATS_KEYS]) value[key] = request.body[key] === true;
+  await pool.query(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ('public_stats', $1, NOW())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [JSON.stringify(value)]
+  );
+  publicStatsCache = { at: 0, body: null };
+  response.json({ settings: value, values: await publicStatsValues() });
 }));
 
 app.get('/api/admin/social/stats', requireAdmin, safe(async (request, response) => {

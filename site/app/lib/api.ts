@@ -294,6 +294,10 @@ export const CONTRACT_TYPES =["CDI", "CDD", "Stage", "Consultance", "Temps parti
 // Pour une annonce (formation, événement…), le champ « type » décrit la nature de l'annonce, pas un contrat.
 export const ANNOUNCE_TYPES = ["Formation", "Séminaire / Conférence", "Événement", "Bourse d’études", "Concours", "Avis / Communiqué", "Autre"];
 
+// Bloc « Carrières RDC en chiffres » : seuls les chiffres que l'administrateur a choisi de montrer sont présents.
+export type PublicStats = { enabled: boolean; views?: number; applies?: number; offers?: number; cities?: number };
+export type PublicStatsSettings = { enabled: boolean; views: boolean; applies: boolean; offers: boolean; cities: boolean };
+
 // Page /formations : les annonces de type « Formation » et « Séminaire / Conférence ».
 export const TRAINING_TYPES = ["Formation", "Séminaire / Conférence"];
 export const isTraining = (item: Announcement) => item.category === "Annonce" && TRAINING_TYPES.includes(item.contract_type || "");
