@@ -2,12 +2,22 @@ import Link from "next/link";
 import { ArrowRight, Building2, CalendarClock, Clock, MapPin, Star } from "lucide-react";
 import VerifiedBadge from "./VerifiedBadge";
 import SaveOffer from "./SaveOffer";
-import { type Announcement, companyAvatar, decodeEntities, detailHref, formatDate, isExpired, timeAgo } from "../lib/api";
+import { type Announcement, companyAvatar, daysLeft, decodeEntities, detailHref, formatDate, isExpired, timeAgo } from "../lib/api";
+
+// Date limite proche (7 jours ou moins) : texte en rouge « Ferme aujourd’hui / demain / dans N jours ».
+function closingSoon(deadline?: string | null): string | null {
+  const left = daysLeft(deadline);
+  if (left === null || left < 0 || left > 7) return null;
+  if (left === 0) return "Ferme aujourd’hui";
+  if (left === 1) return "Ferme demain";
+  return `Ferme dans ${left} jours`;
+}
 
 // Fiche d'une offre dans une liste (accueil et pages de catégorie).
 export default function OfferRow({ item, showCategory = false }: { item: Announcement; showCategory?: boolean }) {
   const expired = isExpired(item);
   const avatar = companyAvatar(item.company);
+  const soon = expired ? null : closingSoon(item.deadline);
   return (
     <li className="pub-job-host">
       <Link className={`pub-job${expired ? " is-expired" : ""}${item.featured && !expired ? " is-featured" : ""}`} href={detailHref(item)}>
@@ -38,11 +48,13 @@ export default function OfferRow({ item, showCategory = false }: { item: Announc
             {item.contract_type && <span className="pub-tag pub-tag-gold">{item.contract_type}</span>}
             {expired && <span className="pub-tag pub-tag-red">Expirée</span>}
           </span>
-          <span className={`pub-job-expiry${expired ? " is-expired" : ""}`}>
+          <span className={`pub-job-expiry${expired ? " is-expired" : ""}${soon ? " is-soon" : ""}`} suppressHydrationWarning>
             <CalendarClock size={14} aria-hidden="true" />
-            {item.deadline
-              ? `${expired ? "A expiré le" : "Expire le"} ${formatDate(item.deadline)}`
-              : "Date d’expiration non précisée"}
+            {soon
+              ? `${soon} (${formatDate(item.deadline)})`
+              : item.deadline
+                ? `${expired ? "A expiré le" : "Expire le"} ${formatDate(item.deadline)}`
+                : "Date d’expiration non précisée"}
           </span>
         </span>
         <span className="pub-job-side">

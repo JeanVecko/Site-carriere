@@ -36,7 +36,7 @@ export default async function Home() {
     if (city) cityCounts.set(city, (cityCounts.get(city) || 0) + 1);
   }
   // Villes qui ont des offres ouvertes : liens vers leurs pages (/emplois/kinshasa…).
-  const byCity = citiesWithJobs(jobs).slice(0, 10);
+  const byCity = citiesWithJobs(jobs).slice(0, 7);
   const cities = [...cityCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([city]) => city);
 
   return (
@@ -146,17 +146,26 @@ export default async function Home() {
               <h2 id="cities-title">Emplois par ville</h2>
               <p>Les offres ouvertes près de chez vous.</p>
             </header>
-            <ul className="pub-city-chips">
+            <ul className="home-city-grid">
               {byCity.map((city) => (
                 <li key={city.slug}>
                   <Link href={cityHref(city.slug)}>
-                    <MapPin size={15} aria-hidden="true" /> {city.name} <em>{city.count}</em>
+                    <span className="home-city-icon" aria-hidden="true"><MapPin size={18} /></span>
+                    <span className="home-city-text">
+                      <strong>{city.name}</strong>
+                      <small>Voir les offres</small>
+                    </span>
+                    <ArrowRight className="home-city-arrow" size={16} aria-hidden="true" />
                   </Link>
                 </li>
               ))}
               <li>
                 <Link className="is-all" href="/emplois">
-                  Toutes les villes <ArrowRight size={15} aria-hidden="true" />
+                  <span className="home-city-text">
+                    <strong>Toutes les villes</strong>
+                    <small>Partout en RDC</small>
+                  </span>
+                  <ArrowRight className="home-city-arrow" size={16} aria-hidden="true" />
                 </Link>
               </li>
             </ul>

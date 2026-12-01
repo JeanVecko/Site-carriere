@@ -1,0 +1,97 @@
+/* =====================================================================
+   Listes d'offres et « Emplois par ville » redessinées (décembre 2026)
+   Mêmes couleurs et police que le reste du site. Les offres forment un seul bloc blanc découpé en lignes
+   (plus de cartes vitrées ni de halos), le nom de l'employeur est en texte simple, la date limite proche en rouge.
+   Chargé après theme.css et dark.css. Pour revenir à l'ancien style : retirer l'import dans layout.tsx.
+   ===================================================================== */
+
+/* ----- Bloc unique ----- */
+.pub-jobs { background: #fff; border: 1px solid var(--pub-border); border-radius: 16px; box-shadow: 0 10px 28px rgba(9, 45, 99, .06); gap: 0; isolation: auto; overflow: hidden; }
+.pub-jobs::before { display: none; }
+.pub-jobs > li + li { border-top: 1px solid #e8edf4; }
+.pub-jobs > .pub-skeleton { border-radius: 0; margin: 0; }
+
+/* ----- Une ligne par offre ----- */
+.pub-job,
+.pub-job:hover {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+.pub-job { background: transparent; gap: 18px; padding: 18px 22px; position: relative; transition: background .15s; }
+.pub-job:hover { background: #f7f9fd; }
+.pub-job:hover .pub-job-title { color: var(--pub-navy); }
+
+.pub-avatar { border-radius: 12px; height: 46px; width: 46px; }
+.pub-job-main { column-gap: 14px; flex-flow: row wrap; row-gap: 6px; }
+.pub-job-title { flex-basis: 100%; font-size: 16px; font-weight: 700; }
+
+.pub-job-meta { font-size: 13.5px; gap: 2px 14px; }
+.pub-job .pub-company { background: none; border: 0; border-radius: 0; color: var(--pub-navy) !important; font-weight: 700; padding: 0; }
+.pub-job .pub-company > svg:first-child { display: none; }
+
+.pub-job .pub-tag { background: #eef3fa; border: 0; border-radius: 6px; color: var(--pub-navy); font-size: 12px; font-weight: 700; padding: 3px 9px; }
+.pub-job .pub-job-expiry { color: var(--pub-muted); font-size: 13px; font-weight: 600; }
+.pub-job .pub-job-expiry svg { color: var(--pub-gold); }
+.pub-job-expiry.is-soon, .pub-job .pub-job-expiry.is-soon { color: #c0392b; font-weight: 800; }
+.pub-job-expiry.is-soon svg, .pub-job .pub-job-expiry.is-soon svg { color: #c0392b; }
+
+/* Offre « à la une » : simple liseré doré à gauche et fond doré très léger. */
+.pub-job.is-featured { background: #fffcf2; border: 0; box-shadow: inset 4px 0 0 var(--pub-gold-2); }
+.pub-job.is-featured::after { display: none; }
+
+.pub-job .pub-job-arrow { background: #fff; }
+.pub-job:hover .pub-job-arrow { background: var(--pub-navy); border-color: var(--pub-navy); color: #fff; }
+
+@media (max-width: 620px) {
+  .pub-jobs { border-radius: 14px; }
+  .pub-job { gap: 12px; padding: 14px 16px; }
+  .pub-avatar { height: 42px; width: 42px; }
+}
+
+/* ----- Thème sombre ----- */
+html[data-theme="dark"] .pub-jobs { background: #121f38; border-color: #233453; box-shadow: none; }
+html[data-theme="dark"] .pub-jobs::before { display: none; }
+html[data-theme="dark"] .pub-jobs > li + li { border-top-color: #1f2f4d; }
+html[data-theme="dark"] .pub-job,
+html[data-theme="dark"] .pub-job:hover { background: transparent; border: 0; box-shadow: none; }
+html[data-theme="dark"] .pub-job:hover { background: #172744; }
+html[data-theme="dark"] .pub-job.is-featured { background: #1d2a3a; box-shadow: inset 4px 0 0 var(--pub-gold-2); }
+html[data-theme="dark"] .pub-job .pub-company { background: none; color: #a9c5ff !important; }
+html[data-theme="dark"] .pub-job .pub-tag { background: #1b2c4d; color: #c9d8f3; }
+html[data-theme="dark"] .pub-job .pub-job-expiry { color: #9fb0c9; }
+html[data-theme="dark"] .pub-job-expiry.is-soon, html[data-theme="dark"] .pub-job .pub-job-expiry.is-soon,
+html[data-theme="dark"] .pub-job-expiry.is-soon svg { color: #ff8a75; }
+
+/* =====================================================================
+   Emplois par ville (accueil) : grille de cartes, sans chiffres
+   ===================================================================== */
+.home-city-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.home-city-grid a { align-items: center; background: #fff; border: 1px solid var(--pub-border); border-radius: 14px; display: flex; gap: 12px; height: 100%; padding: 14px 16px; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.home-city-grid a:hover { border-color: var(--pub-gold-2); box-shadow: 0 10px 24px rgba(9, 45, 99, .08); transform: translateY(-2px); }
+.home-city-icon { align-items: center; background: var(--pub-gold-soft); border-radius: 10px; color: #a37b00; display: flex; flex-shrink: 0; height: 40px; justify-content: center; width: 40px; }
+.home-city-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.home-city-text strong { color: var(--pub-dark); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-city-text small { color: var(--pub-muted); font-size: 12.5px; }
+.home-city-arrow { color: var(--pub-navy); flex-shrink: 0; transition: transform .15s; }
+.home-city-grid a:hover .home-city-arrow { transform: translateX(3px); }
+.home-city-grid a.is-all { background: var(--pub-navy); border-color: var(--pub-navy); }
+.home-city-grid a.is-all strong, .home-city-grid a.is-all .home-city-arrow { color: #fff; }
+.home-city-grid a.is-all small { color: #c9d6ea; }
+
+@media (max-width: 960px) { .home-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .home-city-grid { gap: 8px; }
+  .home-city-grid a { gap: 8px; padding: 12px; }
+  .home-city-icon { display: none; }
+  .home-city-text strong { white-space: normal; }
+}
+
+html[data-theme="dark"] .home-city-grid a { background: #121f38; border-color: #233453; }
+html[data-theme="dark"] .home-city-icon { background: #3a2f0c; color: #ffd860; }
+html[data-theme="dark"] .home-city-text strong { color: #f2f6fc; }
+html[data-theme="dark"] .home-city-arrow { color: #a9c5ff; }
+html[data-theme="dark"] .home-city-grid a.is-all { background: #1d3b6e; border-color: #2c4f8a; }

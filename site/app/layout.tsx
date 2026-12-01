@@ -6,6 +6,7 @@ import "./animations.css";
 import "./theme.css";
 import "./admin-dark.css";
 import "./dark.css";
+import "./listes.css";
 import PageTransition from "./components/PageTransition";
 import AppInstall from "./components/AppInstall";
 import DialogHost from "./components/Dialogs";
