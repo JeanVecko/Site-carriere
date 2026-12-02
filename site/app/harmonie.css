@@ -1,0 +1,286 @@
+/* =====================================================================
+   Harmonisation visuelle (décembre 2026) — chargé en dernier.
+   Un seul jeu de règles pour tout le site public : fond, bordures, arrondis, ombres et tailles de police.
+   Les couleurs de marque (bleu marine, doré) ne changent pas. Pour revenir en arrière : retirer l'import dans layout.tsx.
+   ===================================================================== */
+:root {
+  /* Fond et surfaces */
+  --pub-bg: #f4f6fa;
+  --pub-card: #ffffff;
+  --pub-border: #e3e8ef;          /* une seule couleur de bordure */
+  --pub-border-strong: #cfd8e3;   /* survol, champs actifs */
+  --pub-text: #172238;
+  --pub-muted: #5b6880;
+  /* Arrondis : 8 (boutons, champs, étiquettes), 12 (cartes), 16 (grands blocs), 999 (pastilles) */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
+  --pub-radius: 12px;
+  /* Ombres : deux niveaux seulement */
+  --sh-1: 0 1px 2px rgba(16, 24, 40, .05);
+  --sh-2: 0 8px 24px rgba(16, 24, 40, .07);
+  --pub-shadow: var(--sh-1);
+  --pub-shadow-hover: var(--sh-2);
+}
+
+/* ----- Fond de page uni (plus de halos de couleur) ----- */
+html:not([data-theme="dark"]) body { background: var(--pub-bg); }
+body { color: var(--pub-text); font-size: 15px; line-height: 1.6; }
+
+/* ----- Titres : moins de graisse, tailles régulières ----- */
+h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; }
+.home-hero h1 { font-size: clamp(32px, 4vw, 46px); font-weight: 800; letter-spacing: -.025em; }
+.pub-list-hero h1, .pub-offer-hero h1, .pub-page-head h1 { font-size: clamp(26px, 3vw, 34px); font-weight: 800; }
+.home-title h2, .hv2-head h2 { font-size: clamp(22px, 2.2vw, 26px); }
+.pub-desc h2, .pub-card-title, .pub-apply h2, .pub-filters-head h2 { font-size: 18px; font-weight: 700; }
+
+/* ----- Échelle de texte : 12 / 13 / 14 / 15 / 16 / 18 ----- */
+.pub-brand small { font-size: 11.5px; letter-spacing: .08em; }
+.pub-nav a { font-size: 14px; font-weight: 600; }
+.pub-job-title { font-size: 16px; font-weight: 700; }
+.pub-job-meta, .pub-job .pub-job-expiry, .pub-tile .pub-job-expiry { font-size: 13px; }
+.pub-job-date { font-size: 12px; }
+.pub-tag, .pub-job .pub-tag, .pub-tile .pub-tag { font-size: 12px; font-weight: 600; }
+.pub-lead, .pub-list-hero p, .home-title p { font-size: 15px; }
+.pub-desc p, .pub-desc li, .pub-prose p { font-size: 15px; line-height: 1.7; }
+.pub-article-card-text h2, .pub-article-card-text h3 { font-size: 17px; }
+.pub-article-card-excerpt { font-size: 14px; }
+.pub-article-card-meta { font-size: 12px; }
+
+/* ----- Boutons : arrondi unique, pas de halo ni de saut au survol ----- */
+.pub-btn { border-radius: var(--r-sm); font-weight: 700; }
+.pub-btn:hover, .pub-btn-gold:hover, .pub-btn-navy:hover, .pub-header-actions .pub-btn-gold:hover { box-shadow: none; transform: none; }
+.pub-header-actions .pub-btn-gold { border-radius: var(--r-sm); box-shadow: none; }
+
+/* ----- En-tête : une seule ligne de séparation, sans ombres décoratives ----- */
+.pub-header::before { height: 2px; }
+html:not([data-theme="dark"]) .pub-header,
+html:not([data-theme="dark"]).is-scrolled .pub-header { background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--pub-border); box-shadow: none; }
+html:not([data-theme="dark"]).is-scrolled .pub-header { box-shadow: var(--sh-1); }
+.pub-brand img { border: 1px solid var(--pub-border); box-shadow: none; }
+.pub-nav { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.pub-nav a.is-active { box-shadow: none; }
+.pub-header-actions .pub-social, .pub-theme-toggle, .pub-saved-link { box-shadow: none; }
+.pub-saved-link, .pub-theme-toggle, .pub-menu-toggle { border-color: var(--pub-border); }
+
+/* ----- Bandeaux de page : fond blanc et un simple trait ----- */
+html:not([data-theme="dark"]) .home-hero,
+html:not([data-theme="dark"]) .pub-list-hero,
+html:not([data-theme="dark"]) .pub-offer-hero { background: #fff; border-bottom: 1px solid var(--pub-border); border-radius: 0; }
+
+/* ----- Cartes : bordure + ombre légère, même arrondi ----- */
+.pub-offer-card, .pub-filters, .pub-tile, .pub-about-card, .rec-card, .pub-article-card, .pub-company-index a,
+.home-hero-card, .pub-jobs, .home-city-grid a, .pub-empty, .pub-warning, .pub-prose-page {
+  border-color: var(--pub-border);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-1);
+}
+.pub-tile:hover, .pub-about-card.is-link:hover, .pub-article-card:hover, .pub-company-index a:hover, .home-city-grid a:hover {
+  border-color: var(--pub-border-strong);
+  box-shadow: var(--sh-2);
+  transform: translateY(-2px);
+}
+.pub-jobs > li + li { border-top-color: var(--pub-border); }
+/* Recherche : seul élément « flottant » */
+.home-search, .pub-list-search { border: 1px solid var(--pub-border); border-radius: var(--r-lg); box-shadow: var(--sh-2); }
+
+/* ----- Avatars, étiquettes, petits boutons ronds ----- */
+.pub-avatar { border-radius: 10px; }
+.pub-tag, .pub-job .pub-tag, .pub-tile .pub-tag { border-radius: 6px; }
+.pub-job-arrow, .pub-save { border-color: var(--pub-border); border-radius: var(--r-sm); }
+.pub-company-logo { border-color: var(--pub-border); border-radius: var(--r-md); }
+
+/* ----- Champs ----- */
+.pub-filter-search, .hv2-search, .rec-field input, .rec-field textarea, .pub-contact-form input { border-color: var(--pub-border-strong); }
+
+/* ----- Bloc « Restez informé » de l'accueil : plus sobre ----- */
+html:not([data-theme="dark"]) .home-newsletter { background: #fff8e1; border: 1px solid #f3e3b0; border-radius: var(--r-lg); }
+
+/* ----- Thème sombre : mêmes arrondis et ombres, couleurs sombres conservées ----- */
+html[data-theme="dark"] .pub-offer-card, html[data-theme="dark"] .pub-filters, html[data-theme="dark"] .pub-tile,
+html[data-theme="dark"] .pub-jobs, html[data-theme="dark"] .home-city-grid a, html[data-theme="dark"] .pub-article-card { box-shadow: none; }
+
+/* Dernières tailles intermédiaires alignées sur l’échelle */
+.home-hero-card p { font-size: 14px; }
+.home-search small { font-size: 12px; }
+.home-city-text small { font-size: 12px; }
+.home-city-text strong { font-size: 15px; font-weight: 700; }
+
+/* =====================================================================
+   Bandeau de la fiche d'une offre (titre, employeur, infos clés, boutons)
+   ===================================================================== */
+.oh2 { padding: 22px 0 26px; }
+html:not([data-theme="dark"]) .oh2 { background: #fff; border-bottom: 1px solid var(--pub-border); border-radius: 0; }
+.oh2 .pub-breadcrumb { color: var(--pub-muted); font-size: 13px; margin-bottom: 18px; }
+.oh2 .pub-breadcrumb a { color: var(--pub-muted); }
+.oh2 .pub-breadcrumb a:hover { color: var(--pub-navy); }
+.oh2 .pub-breadcrumb-current { color: var(--pub-text); font-weight: 600; max-width: 420px; }
+.oh2-main { align-items: flex-start; display: flex; gap: 20px; }
+.oh2-main .pub-company-logo, .oh2-avatar { border: 1px solid var(--pub-border); border-radius: var(--r-md); box-shadow: none; flex-shrink: 0; height: 72px; width: 72px; }
+.oh2-avatar { align-items: center; display: inline-flex; font-size: 28px; font-weight: 700; justify-content: center; }
+.oh2-text { flex: 1; min-width: 0; }
+.oh2-kicker { align-items: center; color: var(--pub-muted); display: flex; flex-wrap: wrap; font-size: 13px; font-weight: 600; gap: 8px; margin: 2px 0 6px; }
+.oh2-badge { border-radius: 999px; font-size: 12px; font-weight: 700; padding: 2px 10px; }
+.oh2-badge.is-open { background: #e7f6ee; color: #1a7a43; }
+.oh2-badge.is-open::before { background: #1f8a4c; border-radius: 50%; content: ""; display: inline-block; height: 6px; margin-right: 6px; vertical-align: 2px; width: 6px; }
+.oh2-badge.is-closed { background: #fdecea; color: #b42318; }
+.oh2-badge.is-featured { background: var(--pub-gold-soft); color: #8a6400; }
+.oh2 h1 { color: var(--pub-dark); font-size: clamp(24px, 2.6vw, 32px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 12px; overflow-wrap: anywhere; }
+.oh2-facts { color: var(--pub-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 8px 20px; list-style: none; margin: 0; padding: 0; }
+.oh2-facts li { align-items: center; display: inline-flex; gap: 6px; }
+.oh2-facts svg { color: #8a97ab; flex-shrink: 0; }
+.oh2-facts .oh2-company { color: var(--pub-navy); font-weight: 700; }
+.oh2-facts .oh2-company svg { color: var(--pub-navy); }
+.oh2-facts .oh2-company a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.oh2-facts .is-soon, .oh2-facts .is-soon svg { color: #c0392b; font-weight: 700; }
+.oh2 .pub-offer-hero-actions { align-items: center; align-self: center; gap: 10px; }
+.oh2 .pub-offer-hero-actions .pub-btn, .oh2 .pub-save-button { border-radius: var(--r-sm); font-size: 14px; height: 44px; padding: 0 18px; }
+.oh2 .pub-save-button { background: #fff; border: 1px solid var(--pub-border-strong); }
+
+@media (max-width: 860px) {
+  .oh2-main { flex-wrap: wrap; gap: 14px; }
+  .oh2-main .pub-company-logo, .oh2-avatar { height: 56px; width: 56px; }
+  .oh2 .pub-offer-hero-actions { flex-basis: 100%; padding-left: 0; }
+}
+@media (max-width: 620px) {
+  .oh2 { padding: 16px 0 20px; }
+  .oh2 h1 { font-size: 22px; }
+  .oh2-facts { font-size: 13.5px; gap: 6px 14px; }
+}
+html[data-theme="dark"] .oh2 h1 { color: #f2f6fc; }
+html[data-theme="dark"] .oh2-facts .oh2-company, html[data-theme="dark"] .oh2-facts .oh2-company svg { color: #a9c5ff; }
+html[data-theme="dark"] .oh2 .pub-save-button { background: #13213d; border-color: #2c4170; }
+html[data-theme="dark"] .oh2-badge.is-open { background: #153a26; color: #6ee7a0; }
+html[data-theme="dark"] .oh2 .pub-breadcrumb-current { color: #e7edf7; }
+html[data-theme="dark"] .oh2 { background: #0f1b33; border-bottom: 1px solid #233453; border-radius: 0; box-shadow: none; }
+
+/* =====================================================================
+   Couleur : bandeaux de haut de page en bleu marine, fond de page gris-bleu doux (thème clair).
+   ===================================================================== */
+:root { --pub-bg: #edf1f7; --hero-navy: #0b2c5f; }
+html:not([data-theme="dark"]) body { background: var(--pub-bg); }
+
+/* Accueil : teinte bleutée légère derrière le titre et la recherche */
+html:not([data-theme="dark"]) .home-hero { background: linear-gradient(180deg, #e3ebf6 0%, #edf1f7 100%); border-bottom: 0; }
+
+/* Pages de liste, pages d'information et fiche d'offre : bandeau bleu marine */
+html:not([data-theme="dark"]) .pub-list-hero,
+html:not([data-theme="dark"]) .pub-offer-hero,
+html:not([data-theme="dark"]) .oh2 {
+  background: var(--hero-navy);
+  background-image: radial-gradient(600px 260px at 92% 0%, rgba(240, 185, 11, .16), transparent 70%);
+  border-bottom: 0;
+  color: #fff;
+}
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) h1 { color: #fff; }
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) p,
+html:not([data-theme="dark"]) .pub-list-hero .pub-lead { color: #c9d6ea; }
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) strong { color: #fff; }
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) p a:not(.pub-btn) { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+/* Fil d'Ariane */
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) .pub-breadcrumb,
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) .pub-breadcrumb a { color: #9fb3d1; }
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) .pub-breadcrumb a:hover { color: #fff; }
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) .pub-breadcrumb-current { color: #fff; }
+/* Boutons clairs et pastilles sur fond marine */
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) :is(.pub-btn-light, .pub-btn-outline) { background: transparent; border-color: rgba(255, 255, 255, .45); color: #fff; }
+html:not([data-theme="dark"]) :is(.pub-list-hero, .oh2) :is(.pub-btn-light, .pub-btn-outline):hover { background: rgba(255, 255, 255, .08); border-color: #fff; }
+html:not([data-theme="dark"]) .pub-list-hero .pub-about-badges li { color: #e2e9f4; }
+html:not([data-theme="dark"]) .pub-list-hero .pub-about-badges svg { color: var(--pub-gold-2); }
+html:not([data-theme="dark"]) .pub-list-hero .pub-tag { background: rgba(255, 255, 255, .12); color: #e6edf8; }
+
+/* Fiche d'offre : détails du bandeau marine */
+html:not([data-theme="dark"]) .oh2-kicker { color: #9fb3d1; }
+html:not([data-theme="dark"]) .oh2-badge.is-open { background: rgba(65, 214, 124, .16); color: #8ff0b6; }
+html:not([data-theme="dark"]) .oh2-badge.is-open::before { background: #41d67c; }
+html:not([data-theme="dark"]) .oh2-badge.is-closed { background: rgba(255, 120, 100, .18); color: #ffb4a6; }
+html:not([data-theme="dark"]) .oh2-badge.is-featured { background: rgba(240, 185, 11, .2); color: #ffd860; }
+html:not([data-theme="dark"]) .oh2-facts { color: #c9d6ea; }
+html:not([data-theme="dark"]) .oh2-facts svg { color: #8fa6c8; }
+html:not([data-theme="dark"]) .oh2-facts .oh2-company, html:not([data-theme="dark"]) .oh2-facts .oh2-company a { color: #fff; }
+html:not([data-theme="dark"]) .oh2-facts .oh2-company svg { color: var(--pub-gold-2); }
+html:not([data-theme="dark"]) .oh2-facts .is-soon, html:not([data-theme="dark"]) .oh2-facts .is-soon svg { color: #ffb4a6; }
+html:not([data-theme="dark"]) .oh2-main :is(.pub-company-logo, .oh2-avatar) { border-color: rgba(255, 255, 255, .2); }
+html:not([data-theme="dark"]) .oh2 .pub-save-button { background: transparent; border-color: rgba(255, 255, 255, .45); color: #fff; }
+html:not([data-theme="dark"]) .oh2 .pub-save-button:hover { background: rgba(255, 255, 255, .08); border-color: #fff; }
+html:not([data-theme="dark"]) .oh2 .pub-save-button.is-saved { background: #fff0f3; border-color: #f4b6c4; color: #e0245e; }
+
+/* =====================================================================
+   Mode nuit : niveaux de profondeur (fond → cartes → bandeaux), mêmes repères que le mode clair.
+   ===================================================================== */
+html[data-theme="dark"] {
+  --pub-bg: #0a1220;            /* fond de page */
+  --pub-card: #111c2e;          /* cartes */
+  --pub-card-2: #16243a;        /* survol, champs */
+  --pub-border: #1f2c42;
+  --pub-border-strong: #2e4060;
+  --pub-text: #e6ecf5;
+  --pub-muted: #93a3bd;
+  --pub-dark: #f4f7fc;
+  --hero-navy-dark: #0f2a55;
+}
+html[data-theme="dark"] body { background: var(--pub-bg); color: var(--pub-text); }
+
+/* En-tête */
+html[data-theme="dark"] .pub-header,
+html[data-theme="dark"].is-scrolled .pub-header { background: rgba(10, 18, 32, .94); border-bottom: 1px solid var(--pub-border); box-shadow: none; }
+html[data-theme="dark"] .pub-nav a { color: #c9d4e6; }
+html[data-theme="dark"] .pub-nav a:hover { background: var(--pub-card-2); color: #fff; }
+html[data-theme="dark"] .pub-nav a.is-active { background: #1d3a6e; color: #fff; }
+html[data-theme="dark"] :is(.pub-saved-link, .pub-theme-toggle, .pub-menu-toggle) { background: var(--pub-card); border-color: var(--pub-border-strong); }
+
+/* Bandeaux de haut de page : bleu marine de la marque */
+html[data-theme="dark"] :is(.home-hero, .pub-list-hero, .pub-offer-hero, .oh2) {
+  background: var(--hero-navy-dark);
+  background-image: radial-gradient(600px 260px at 92% 0%, rgba(240, 185, 11, .14), transparent 70%);
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-theme="dark"] :is(.home-hero, .pub-list-hero, .oh2) h1 { color: #fff; }
+html[data-theme="dark"] :is(.home-hero, .pub-list-hero, .oh2) :is(p, .pub-lead) { color: #c3d0e4; }
+html[data-theme="dark"] :is(.pub-list-hero, .oh2) .pub-breadcrumb, html[data-theme="dark"] :is(.pub-list-hero, .oh2) .pub-breadcrumb a { color: #8fa6c8; }
+html[data-theme="dark"] :is(.pub-list-hero, .oh2) .pub-breadcrumb-current { color: #fff; }
+html[data-theme="dark"] .oh2-kicker { color: #8fa6c8; }
+html[data-theme="dark"] .oh2-facts { color: #c3d0e4; }
+html[data-theme="dark"] .oh2-facts svg { color: #7f96ba; }
+html[data-theme="dark"] .oh2-facts .oh2-company, html[data-theme="dark"] .oh2-facts .oh2-company a { color: #fff; }
+html[data-theme="dark"] .oh2-facts .oh2-company svg { color: var(--pub-gold-2); }
+html[data-theme="dark"] .oh2-facts .is-soon, html[data-theme="dark"] .oh2-facts .is-soon svg { color: #ffb4a6; }
+html[data-theme="dark"] .oh2 .pub-save-button { background: transparent; border-color: rgba(255, 255, 255, .35); color: #fff; }
+html[data-theme="dark"] .oh2-main :is(.pub-company-logo, .oh2-avatar) { border-color: rgba(255, 255, 255, .15); }
+
+/* Cartes */
+html[data-theme="dark"] :is(.pub-offer-card, .pub-filters, .pub-tile, .pub-about-card, .rec-card, .pub-article-card, .pub-company-index a,
+  .home-hero-card, .pub-jobs, .home-city-grid a, .pub-empty, .pub-prose-page) {
+  background: var(--pub-card);
+  border-color: var(--pub-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+}
+html[data-theme="dark"] :is(.pub-tile, .pub-about-card.is-link, .pub-article-card, .pub-company-index a, .home-city-grid a):hover { background: var(--pub-card-2); border-color: var(--pub-border-strong); }
+html[data-theme="dark"] .pub-jobs > li + li { border-top-color: var(--pub-border); }
+html[data-theme="dark"] .pub-job:hover { background: var(--pub-card-2); }
+html[data-theme="dark"] .home-hero-card { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .home-city-grid a.is-all { background: #1d3a6e; border-color: #2c4f8a; }
+
+/* Recherche : élément flottant, un peu plus clair que les cartes */
+html[data-theme="dark"] :is(.home-search, .pub-list-search) { background: var(--pub-card-2); border-color: var(--pub-border-strong); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+html[data-theme="dark"] :is(.home-search, .pub-list-search) :is(input, select) { background: transparent; color: var(--pub-text); }
+
+/* Boutons */
+html[data-theme="dark"] .pub-btn-navy, html[data-theme="dark"] .pub-btn-dark { background: #2f6bd0; border-color: #2f6bd0; color: #fff; }
+html[data-theme="dark"] :is(.pub-btn-navy, .pub-btn-dark):hover { background: #3b79e0; }
+html[data-theme="dark"] .pub-btn-outline { border-color: var(--pub-border-strong); color: var(--pub-text); }
+html[data-theme="dark"] .pub-btn-outline:hover { border-color: #8fb4ff; color: #fff; }
+
+/* Bloc « Restez informé » : teinte dorée sombre */
+html[data-theme="dark"] .home-newsletter { background: #19170e; border: 1px solid #3a3214; }
+html[data-theme="dark"] .home-newsletter h2 { color: #fff; }
+html[data-theme="dark"] .home-newsletter-icon { background: #2a2410; color: var(--pub-gold-2); }
+html[data-theme="dark"] .home-newsletter-form { background: var(--pub-card); }
+
+/* Pied de page : le niveau le plus sombre */
+html[data-theme="dark"] .pub-footer { background: #060c17; border-top: 1px solid var(--pub-border); }
+
+/* Titres de section et textes secondaires */
+html[data-theme="dark"] :is(.home-title h2, .hv2-head h2) { color: #fff; }
+html[data-theme="dark"] .home-title p { color: var(--pub-muted); }

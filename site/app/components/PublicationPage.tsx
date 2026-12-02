@@ -25,6 +25,7 @@ import ReportOffer from "./ReportOffer";
 import SaveOffer from "./SaveOffer";
 import CompanyLogo from "./CompanyLogo";
 import OfferDescription from "./OfferDescription";
+import { displayTitle } from "../lib/titles";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
 import {
   companyHref,
@@ -179,6 +180,8 @@ export default async function PublicationPage({ params, base }: PublicationProps
   const categoryPage = CATEGORY_PAGES[item.category || ""] || { href: "/", label: "Accueil" };
   const avatar = companyAvatar(item.company);
   const title = decodeEntities(item.title);
+  // Titre affiché : les titres tout en majuscules passent en minuscules (sigles conservés).
+  const shownTitle = displayTitle(title);
 
   const facts = [
     { icon: Building2, label: terms.orgLabel, value: decodeEntities(item.company) },
@@ -219,40 +222,59 @@ export default async function PublicationPage({ params, base }: PublicationProps
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jobPostingJsonLd(item) }} />
       )}
 
-      <section className="pub-offer-hero">
+      <section className="pub-offer-hero oh2">
         <div className="pub-container">
           <nav className="pub-breadcrumb pub-breadcrumb-light" aria-label="Fil d’Ariane">
             <Link href="/">Accueil</Link> <span aria-hidden="true">/</span>{" "}
             <Link href={categoryPage.href}>{categoryPage.label}</Link> <span aria-hidden="true">/</span>{" "}
-            <span className="pub-breadcrumb-current">{title}</span>
+            <span className="pub-breadcrumb-current">{shownTitle}</span>
           </nav>
-          <div className="pub-offer-hero-main">
-            <span className={`pub-avatar pub-avatar-lg tone-${avatar.tone}`} aria-hidden="true">
-              {avatar.initial}
-            </span>
-            <div className="pub-offer-hero-text">
-              <h1>{title}</h1>
-              <p>
-                {company ? (
-                  <Link className="pub-company pub-company-link" href={companyHref(company.slug)}>
-                    <Building2 size={15} aria-hidden="true" /> {decodeEntities(item.company)}
-                  </Link>
+          <div className="pub-offer-hero-main oh2-main">
+            {company ? (
+              <CompanyLogo company={company} size={72} />
+            ) : (
+              <span className={`pub-avatar oh2-avatar tone-${avatar.tone}`} aria-hidden="true">
+                {avatar.initial}
+              </span>
+            )}
+            <div className="pub-offer-hero-text oh2-text">
+              <p className="oh2-kicker">
+                <span>{item.category}</span>
+                {item.featured && !expired && <span className="oh2-badge is-featured">★ À la une</span>}
+                {expired ? (
+                  <span className="oh2-badge is-closed">{terms.noun === "annonce" ? "Annonce expirée" : "Offre expirée"}</span>
                 ) : (
-                  <span className="pub-company">
-                    <Building2 size={15} aria-hidden="true" /> {decodeEntities(item.company)}
-                  </span>
+                  <span className="oh2-badge is-open">En cours</span>
                 )}
-                {item.verified && <VerifiedBadge />}
-                <span aria-hidden="true">·</span>
-                <MapPin size={15} aria-hidden="true" /> {decodeEntities(item.location)}
               </p>
-              <div className="pub-tags">
-                {item.featured && !expired && <span className="pub-tag pub-tag-featured">★ À la une</span>}
-                <span className="pub-tag">{item.category}</span>
-                {item.contract_type && <span className="pub-tag pub-tag-gold">{item.contract_type}</span>}
-                {item.salary && <span className="pub-tag">{item.salary}</span>}
-                {expired ? <span className="pub-tag pub-tag-red">{terms.noun === "annonce" ? "Annonce expirée" : "Offre expirée"}</span> : <span className="pub-tag pub-tag-green">En cours</span>}
-              </div>
+              <h1>{shownTitle}</h1>
+              <ul className="oh2-facts">
+                <li className="oh2-company">
+                  <Building2 size={16} aria-hidden="true" />
+                  {company ? <Link href={companyHref(company.slug)}>{decodeEntities(item.company)}</Link> : <span>{decodeEntities(item.company)}</span>}
+                  {item.verified && <VerifiedBadge />}
+                </li>
+                {item.location && (
+                  <li>
+                    <MapPin size={16} aria-hidden="true" /> {decodeEntities(item.location)}
+                  </li>
+                )}
+                {item.contract_type && (
+                  <li>
+                    <BriefcaseBusiness size={16} aria-hidden="true" /> {item.contract_type}
+                  </li>
+                )}
+                {item.salary && (
+                  <li>
+                    <Banknote size={16} aria-hidden="true" /> {item.salary}
+                  </li>
+                )}
+                {item.deadline && (
+                  <li className={!expired && remaining !== null && remaining <= 7 ? "is-soon" : undefined}>
+                    <CalendarClock size={16} aria-hidden="true" /> {expired ? "Expirée le" : "Clôture le"} {formatDate(item.deadline)}
+                  </li>
+                )}
+              </ul>
             </div>
             <div className="pub-offer-hero-actions">
               {canApply && (
