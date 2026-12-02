@@ -24,6 +24,7 @@ import VerifiedBadge from "./VerifiedBadge";
 import ReportOffer from "./ReportOffer";
 import SaveOffer from "./SaveOffer";
 import CompanyLogo from "./CompanyLogo";
+import OfferDescription from "./OfferDescription";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
 import {
   companyHref,
@@ -266,16 +267,12 @@ export default async function PublicationPage({ params, base }: PublicationProps
       </section>
 
       <main className="pub-container pub-offer">
-        <article className="pub-offer-card">
-          {item.description && (
-            <section className="pub-prose">
-              <h2>{terms.descriptionHeading}</h2>
-              {paragraphs(item.description).map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
-            </section>
-          )}
+        <article className="pub-offer-main">
+          {/* Description découpée en cartes : présentation, responsabilités, profil, documents… */}
+          {item.description && <OfferDescription text={item.description} defaultTitle={terms.descriptionHeading} />}
 
+          {((item.media && item.media.length > 0) || item.source_url) && (
+          <section className="pub-offer-card pub-offer-files">
           {item.media && item.media.length > 0 && (
             <section className="pub-prose pub-media" aria-label="Documents de l’offre">
               <h2>Documents</h2>
@@ -308,6 +305,8 @@ export default async function PublicationPage({ params, base }: PublicationProps
                 voir la publication d’origine
               </a>
             </p>
+          )}
+          </section>
           )}
         </article>
 

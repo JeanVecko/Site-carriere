@@ -6,6 +6,7 @@ import { CircleCheck, Clock, Eye, FilePlus2, FileUp, Send, Trash2, TriangleAlert
 import { type Submission, apiRequest, decodeEntities, formatDate, recruiterHeaders, termsFor } from "../lib/api";
 import { filesToMedia } from "../lib/media";
 import { alertDialog, confirmDialog } from "./Dialogs";
+import DescriptionEditor from "./DescriptionEditor";
 
 const STATUS: Record<string, { label: string; tone: string; icon: typeof Clock }> = {
   pending: { label: "En attente de validation", tone: "is-pending", icon: Clock },
@@ -248,10 +249,17 @@ function SubmissionForm({
           <input name="salary" type="text" maxLength={120} placeholder={terms.pricePlaceholder} defaultValue={text(prefill?.salary)} />
         </label>
       </div>
-      <label className="rec-field">
+      <div className="rec-field">
         <span>{terms.descriptionLabel}</span>
-        <textarea name="description" rows={8} required minLength={30} placeholder="Missions, profil recherché, documents demandés…" defaultValue={text(prefill?.description)} />
-      </label>
+        <DescriptionEditor
+          rows={9}
+          required
+          minLength={30}
+          placeholder="Présentation du poste, puis Responsabilités, Profil recherché, Documents demandés…"
+          defaultValue={text(prefill?.description)}
+          defaultTitle={terms.descriptionHeading}
+        />
+      </div>
       <label className="rec-field">
         <span>
           {terms.contactLabel} {!isNotice && "*"}

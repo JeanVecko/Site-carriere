@@ -66,6 +66,7 @@ import AdminSocial, { PosterPreset, SocialToday } from "./AdminSocial";
 import { AdminThemeButton } from "./ThemeToggle";
 import { filesToMedia } from "../lib/media";
 import { confirmDialog } from "./Dialogs";
+import DescriptionEditor from "./DescriptionEditor";
 
 const TOKEN_KEY = "carrieres-admin-token";
 const AUTH_EVENT = "carrieres-admin-auth";
@@ -1175,17 +1176,17 @@ function PublishForm({
 
       <fieldset>
         <legend>Description</legend>
-        <label className="adm-field">
+        <div className="adm-field">
           <span>{terms.descriptionLabel}</span>
-          <textarea
-            name="description"
-            rows={7}
+          <DescriptionEditor
+            rows={9}
             minLength={30}
             required
             defaultValue={text(initial?.description)}
+            defaultTitle={terms.descriptionHeading}
             placeholder="Obligatoire même si une image est jointe : Google et les lecteurs d’écran ne lisent pas le texte des images."
           />
-        </label>
+        </div>
       </fieldset>
 
       <fieldset>

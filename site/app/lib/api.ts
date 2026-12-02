@@ -530,7 +530,9 @@ export function decodeEntities(value: unknown): string {
 }
 
 export function paragraphs(value: string): string[] {
+  // Les ** du gras (éditeur de description) ne doivent pas apparaître dans les résumés ni chez Google.
   return decodeEntities(value)
+    .replace(/\*\*/g, "")
     .split(/\n+|(?<=;)\s+/)
     .map((part) => part.trim())
     .filter(Boolean);
