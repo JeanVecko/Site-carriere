@@ -1,0 +1,87 @@
+/* =====================================================================
+   Pied de page redessiné (décembre 2026) — mêmes couleurs que le site.
+   Bande « Vous recrutez ? », liens rangés par public, coordonnées et formulaire, ligne de mentions.
+   Chargé après dark.css. Pour revenir à l'ancien pied de page : retirer l'import dans layout.tsx
+   et restaurer l'ancien SiteFooter.tsx.
+   ===================================================================== */
+.ft2 { color: #b8c6dc; padding-top: 34px; }
+.home + .ft2 { padding-top: 64px; }
+
+/* ----- Bande recruteurs ----- */
+.ft2-cta {
+  align-items: center;
+  background: linear-gradient(120deg, rgba(240, 185, 11, .14), rgba(255, 255, 255, .04) 60%);
+  border: 1px solid rgba(240, 185, 11, .35);
+  border-radius: 18px;
+  display: flex;
+  gap: 18px;
+  padding: 22px 26px;
+}
+.ft2-cta-icon { align-items: center; background: var(--pub-gold-2); border-radius: 14px; color: var(--pub-navy-3, #06214a); display: flex; flex-shrink: 0; height: 52px; justify-content: center; width: 52px; }
+.ft2-cta-text { flex: 1; min-width: 0; }
+.ft2-cta-text strong { color: #fff; display: block; font-size: 18px; font-weight: 800; letter-spacing: -.01em; line-height: 1.3; }
+.ft2-cta-text p { color: #c9d6ea; font-size: 14px; margin: 4px 0 0; }
+.ft2-cta-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 10px; }
+.ft2-btn-ghost { background: transparent; border: 1px solid rgba(255, 255, 255, .35); color: #fff; }
+.ft2-btn-ghost:hover { background: rgba(255, 255, 255, .08); border-color: #fff; }
+
+/* ----- Colonnes ----- */
+.ft2 .ft2-grid { display: grid; gap: 32px 40px; grid-template-columns: 1.25fr .8fr .8fr 1.5fr; padding: 40px 20px 34px; }
+.ft2 .ft2-grid h3 { color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .08em; margin: 0 0 14px; text-transform: uppercase; }
+.ft2 .ft2-grid h3::after { background: var(--pub-gold-2); border-radius: 2px; content: ""; display: block; height: 2px; margin-top: 8px; width: 24px; }
+
+.ft2-about p { font-size: 13.5px; line-height: 1.6; margin: 14px 0 16px; max-width: 300px; }
+.ft2 .pub-brand img { height: 44px; width: 44px; }
+.ft2 .pub-brand strong { font-size: 18px; }
+
+.ft2-col ul { display: flex; flex-direction: column; gap: 9px; list-style: none; margin: 0; padding: 0; }
+.ft2-col a { color: #c9d6ea; font-size: 14px; transition: color .15s, padding-left .15s; }
+.ft2-col a:hover { color: #fff; padding-left: 4px; }
+
+.ft2-coords { display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 0 0 16px; padding: 0; }
+.ft2-coords a { align-items: center; color: #e2e9f4; display: inline-flex; font-size: 14px; gap: 10px; overflow-wrap: anywhere; }
+.ft2-coords a:hover { color: #fff; }
+.ft2-coords span { align-items: center; background: rgba(240, 185, 11, .15); border-radius: 8px; color: var(--pub-gold-2); display: inline-flex; flex-shrink: 0; height: 30px; justify-content: center; width: 30px; }
+
+.ft2-form { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+.ft2-form .ft2-span { grid-column: 1 / -1; }
+.ft2-form input, .ft2-form textarea { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; color: #fff; font: inherit; font-size: 13.5px; padding: 9px 12px; width: 100%; }
+.ft2-form textarea { min-height: 72px; resize: vertical; }
+.ft2-form input::placeholder, .ft2-form textarea::placeholder { color: #8195b3; }
+.ft2-form input:focus, .ft2-form textarea:focus { border-color: var(--pub-gold-2); outline: 0; }
+.ft2-form .pub-btn { justify-content: center; }
+.ft2-form .pub-form-feedback { color: #e2e9f4; font-size: 13px; margin: 0; }
+
+/* ----- Ligne du bas ----- */
+.ft2-bottom { border-top: 1px solid rgba(255, 255, 255, .1); }
+.ft2-bottom .pub-container { align-items: center; display: flex; flex-wrap: wrap; font-size: 13px; gap: 8px 20px; justify-content: space-between; padding-bottom: 18px; padding-top: 18px; }
+.ft2-bottom nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.ft2-bottom a { color: #b8c6dc; }
+.ft2-bottom a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ----- Écrans moyens et mobiles ----- */
+@media (max-width: 1020px) {
+  .ft2 .ft2-grid { grid-template-columns: 1fr 1fr; }
+  .ft2-about, .ft2-contact { grid-column: 1 / -1; }
+  .ft2-about p { max-width: 520px; }
+}
+@media (max-width: 760px) {
+  .ft2-cta { align-items: flex-start; flex-direction: column; gap: 14px; padding: 20px; }
+  .ft2-cta-actions { width: 100%; }
+  .ft2-cta-actions .pub-btn { flex: 1 1 200px; justify-content: center; }
+}
+@media (max-width: 620px) {
+  .ft2 { padding-top: 24px; }
+  .ft2 .ft2-grid { gap: 26px 20px; padding: 30px 16px 24px; }
+  .ft2 .ft2-grid h3 { display: block; }
+  .ft2-col ul { gap: 8px; }
+  .ft2-col a { font-size: 13.5px; }
+  .ft2-form { grid-template-columns: 1fr; }
+  .ft2-bottom .pub-container { flex-direction: column; align-items: flex-start; }
+}
+
+/* ----- Thème sombre ----- */
+html[data-theme="dark"] .ft2-cta { background: linear-gradient(120deg, rgba(240, 185, 11, .10), rgba(255, 255, 255, .02) 60%); border-color: rgba(240, 185, 11, .28); }
+html[data-theme="dark"] .ft2-col a, html[data-theme="dark"] .ft2-bottom a { color: #b8c6dc; }
+html[data-theme="dark"] .ft2-col a:hover, html[data-theme="dark"] .ft2-bottom a:hover { color: #fff; }
+html[data-theme="dark"] .ft2-form input, html[data-theme="dark"] .ft2-form textarea { background: #0d1930; border-color: #2c3f62; }

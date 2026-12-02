@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Mail, Megaphone, Phone, Send } from "lucide-react";
+import { ArrowRight, Mail, Megaphone, MessageSquare, Phone, Send } from "lucide-react";
 import { apiRequest, CONTACT_EMAIL, CONTACT_PHONE } from "../lib/api";
 import SocialLinks from "./SocialLinks";
 import { Brand } from "./SiteHeader";
@@ -30,39 +30,66 @@ export default function SiteFooter({ withContact = false }: { withContact?: bool
   }
 
   return (
-    <footer className="pub-footer">
+    <footer className="pub-footer ft2">
       {/* Animations des pages publiques (apparition au défilement, en-tête, lecture, retour en haut). */}
       <RevealOnScroll />
       <ScrollEffects />
-      <div className="pub-container pub-footer-grid">
-        <div>
+
+      {/* ----- Bande recruteurs ----- */}
+      <div className="pub-container">
+        <div className="ft2-cta">
+          <span className="ft2-cta-icon" aria-hidden="true">
+            <Megaphone size={22} />
+          </span>
+          <div className="ft2-cta-text">
+            <strong>Vous recrutez ? Publiez vos offres sur Carrières RDC</strong>
+            <p>Offres vérifiées et en ligne en moins de 24 h, relayées sur Facebook, WhatsApp et TikTok.</p>
+          </div>
+          <div className="ft2-cta-actions">
+            <Link className="pub-btn pub-btn-gold" href="/recruteurs">
+              Publier une offre <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link className="pub-btn ft2-btn-ghost" href={withContact ? "#contact" : "/#contact"}>
+              <MessageSquare size={16} aria-hidden="true" /> Écrire un message
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* ----- Liens, coordonnées et formulaire ----- */}
+      <div className="pub-container ft2-grid">
+        <div className="ft2-about">
           <Brand />
-          <p className="pub-footer-about">
-            Offres d’emploi, annonces et appels d’offres en République démocratique du Congo, publiés chaque jour.
-          </p>
+          <p>Offres d’emploi, annonces et appels d’offres en République démocratique du Congo, vérifiés et publiés chaque jour.</p>
           <SocialLinks dark />
         </div>
 
-        <div>
-          <h3>Explorer</h3>
-          <ul className="pub-footer-links">
+        <nav className="ft2-col" aria-labelledby="ft2-candidats">
+          <h3 id="ft2-candidats">Pour les candidats</h3>
+          <ul>
             <li><Link href="/offres">Offres d’emploi</Link></li>
             <li><Link href="/emplois">Emplois par ville</Link></li>
             <li><Link href="/entreprises">Entreprises qui recrutent</Link></li>
-            <li><Link href="/conseils">Conseils carrière</Link></li>
-            <li><Link href="/annonces">Annonces</Link></li>
             <li><Link href="/formations">Formations</Link></li>
-            <li><Link href="/appels-offres">Appels d’offres</Link></li>
-            <li><Link href="/recruteurs">Publier une offre</Link></li>
-            <li><Link href="/espace-recruteur">Espace recruteur</Link></li>
             <li><Link href="/alertes">Alertes e-mail</Link></li>
+            <li><Link href="/mes-offres">Mes offres sauvegardées</Link></li>
+          </ul>
+        </nav>
+
+        <nav className="ft2-col" aria-labelledby="ft2-rubriques">
+          <h3 id="ft2-rubriques">Rubriques</h3>
+          <ul>
+            <li><Link href="/annonces">Annonces</Link></li>
+            <li><Link href="/appels-offres">Appels d’offres</Link></li>
+            <li><Link href="/conseils">Conseils carrière</Link></li>
+            <li><Link href="/espace-recruteur">Espace recruteur</Link></li>
             <li><Link href="/a-propos">À propos</Link></li>
           </ul>
-        </div>
+        </nav>
 
-        <div>
-          <h3>Coordonnées</h3>
-          <ul className="pub-footer-coords">
+        <div className="ft2-contact pub-footer-contact" id="contact">
+          <h3>Nous contacter</h3>
+          <ul className="ft2-coords">
             <li>
               <a href={`mailto:${CONTACT_EMAIL}`}>
                 <span aria-hidden="true"><Mail size={15} /></span> {CONTACT_EMAIL}
@@ -76,47 +103,32 @@ export default function SiteFooter({ withContact = false }: { withContact?: bool
               </li>
             )}
           </ul>
-        </div>
-
-        <div className="pub-footer-contact" id="contact">
-          <h3>Nous contacter</h3>
-          <div className="pub-publish-callout">
-            <span className="pub-publish-callout-icon" aria-hidden="true">
-              <Megaphone size={18} />
-            </span>
-            <p>
-              <strong>Vous avez une offre d’emploi, une annonce ou un appel d’offres à publier&nbsp;?</strong>
-              Laissez-nous un message ci-dessous ou contactez-nous directement via nos coordonnées.
-            </p>
-          </div>
-          {withContact ? (
-            <form className="pub-contact-form" onSubmit={handleSubmit}>
+          {withContact && (
+            <form className="ft2-form" onSubmit={handleSubmit}>
               <input name="name" type="text" placeholder="Votre nom" aria-label="Votre nom" required />
               <input name="email" type="email" placeholder="Votre e-mail" aria-label="Votre e-mail" required />
-              <input name="subject" type="text" placeholder="Sujet" aria-label="Sujet" required />
-              <textarea className="pub-span-2" name="message" rows={2} placeholder="Décrivez l’offre à publier, ou votre question…" aria-label="Votre message" required />
-              <button className="pub-btn pub-btn-gold" type="submit" disabled={pending}>
-                <Send size={15} /> {pending ? "Envoi…" : "Envoyer"}
+              <input className="ft2-span" name="subject" type="text" placeholder="Sujet" aria-label="Sujet" required />
+              <textarea className="ft2-span" name="message" rows={3} placeholder="Décrivez l’offre à publier, ou votre question…" aria-label="Votre message" required />
+              <button className="pub-btn pub-btn-gold ft2-span" type="submit" disabled={pending}>
+                <Send size={15} /> {pending ? "Envoi…" : "Envoyer le message"}
               </button>
               {feedback && (
-                <p className="pub-form-feedback pub-span" role="status">
+                <p className="pub-form-feedback ft2-span" role="status">
                   {feedback}
                 </p>
               )}
             </form>
-          ) : (
-            <Link className="pub-btn pub-btn-light" href="/#contact">
-              Écrire un message
-            </Link>
           )}
         </div>
       </div>
-      <div className="pub-footer-bottom">
+
+      <div className="ft2-bottom">
         <div className="pub-container">
           <span>© {new Date().getFullYear()} Carrières RDC. Tous droits réservés.</span>
-          <span>
+          <nav aria-label="Informations légales">
             <Link href="/mentions-legales">Mentions légales et confidentialité</Link>
-          </span>
+            <Link href="/a-propos">Qui sommes-nous ?</Link>
+          </nav>
         </div>
       </div>
     </footer>

@@ -16,6 +16,8 @@ const SELECTOR = [
   ".pub-empty",
   ".pub-prose-page",
   ".pub-footer-grid > div",
+  ".ft2-cta",
+  ".ft2-grid > *",
 ].join(",");
 
 const KEYFRAMES: Keyframe[] = [
