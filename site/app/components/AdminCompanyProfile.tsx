@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { ExternalLink, Store, X } from "lucide-react";
 import { type Recruiter, adminHeaders, apiRequest, companyHref } from "../lib/api";
 import CompanyProfileForm, { type ProfileValues } from "./CompanyProfileForm";

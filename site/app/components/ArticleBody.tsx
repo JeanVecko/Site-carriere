@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { Lightbulb } from "lucide-react";
 import { Inline, parseArticle } from "../lib/articles";
 

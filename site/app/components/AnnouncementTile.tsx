@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { Building2, CalendarClock, MapPin, Megaphone, Star } from "lucide-react";
 import VerifiedBadge from "./VerifiedBadge";
 import SaveOffer from "./SaveOffer";

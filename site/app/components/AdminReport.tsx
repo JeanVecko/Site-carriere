@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { ArrowLeft, Copy, Eye, Heart, MousePointerClick, Percent, Printer } from "lucide-react";
 import { adminHeaders, apiRequest, decodeEntities, detailHref, formatDate, recruiterHeaders } from "../lib/api";
 import { copyDialog } from "./Dialogs";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { BarChart3, ExternalLink } from "lucide-react";
 import { adminHeaders, apiRequest, type PublicStatsSettings } from "../lib/api";
 

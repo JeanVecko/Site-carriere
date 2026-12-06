@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { Bell, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { Announcement, apiRequest, decodeEntities, isExpired, isTraining } from "../lib/api";
 import OfferRow from "./OfferRow";

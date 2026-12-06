@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { Mail, MessageSquare, Phone, Send, X } from "lucide-react";
 import { apiRequest, CONTACT_EMAIL, CONTACT_PHONE } from "../lib/api";
 import SocialLinks from "./SocialLinks";

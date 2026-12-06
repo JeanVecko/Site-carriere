@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+﻿import Link from "@/app/components/Link";
 import {
   ArrowRight, BellRing, Mail, MapPin, Megaphone, Search, Send, UserRound,
 } from "lucide-react";

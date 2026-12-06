@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { ArrowLeft, BriefcaseBusiness, Eye, MousePointerClick, Percent, Printer } from "lucide-react";
 import { CONTACT_EMAIL, CONTACT_PHONE, adminHeaders, apiRequest, decodeEntities, formatDate as formatDay } from "../lib/api";
 import { CONVENTION_START, PartnerDocKind, PartnerReport, billingPer, formatMoney, todayKinshasa, addDays } from "../lib/partners";

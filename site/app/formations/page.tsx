@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { ArrowRight, GraduationCap } from "lucide-react";
 import SiteHeader from "../components/SiteHeader";
 import CategoryList from "../components/CategoryList";

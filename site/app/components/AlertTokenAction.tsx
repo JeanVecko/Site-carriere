@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
 import { apiRequest } from "../lib/api";
 

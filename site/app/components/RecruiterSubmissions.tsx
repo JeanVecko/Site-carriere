@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { CircleCheck, Clock, Eye, FilePlus2, FileUp, Send, Trash2, TriangleAlert, X, XCircle } from "lucide-react";
 import { type Submission, apiRequest, decodeEntities, formatDate, recruiterHeaders, termsFor } from "../lib/api";
 import { filesToMedia } from "../lib/media";

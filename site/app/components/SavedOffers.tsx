@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { Building2, CalendarClock, Heart, MapPin, Search, Trash2 } from "lucide-react";
 import { API_BASE, type Announcement, companyAvatar, daysLeft, decodeEntities, formatDate } from "../lib/api";
 import { type SavedOffer, readSaved, refreshSaved, removeSaved, serverSaved, subscribeSaved } from "../lib/saved";

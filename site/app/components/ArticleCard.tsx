@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/components/Link";
 import { BookOpenText, Clock } from "lucide-react";
 import { ArticleSummary, articleCoverUrl, articleDate, articleHref } from "../lib/articles";
 
