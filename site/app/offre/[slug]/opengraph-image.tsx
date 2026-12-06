@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { decodeEntities, formatDate, isExpired } from "../../lib/api";
+import { logoDataUrl } from "../../lib/ogAssets";
 import { fetchAnnouncement } from "../../lib/server";
 
 // Image d'aperçu affichée quand le lien d'une offre est partagé (WhatsApp, Facebook, LinkedIn…).
@@ -21,15 +20,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trim()}…` : text;
-}
-
-async function logoDataUrl(): Promise<string | null> {
-  try {
-    const data = await readFile(join(process.cwd(), "public/og-logo.png"));
-    return `data:image/png;base64,${data.toString("base64")}`;
-  } catch {
-    return null;
-  }
 }
 
 export default async function Image({ params }: { params?: Promise<{ slug?: string }> }) {

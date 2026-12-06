@@ -1,0 +1,25 @@
+// Hébergement du site sur Cloudflare Workers (voir open-next.config.ts et cloudflare-worker.js).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "carrieres-rdc",
+  "main": "cloudflare-worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    // Le site s'appelle lui-même pour rafraîchir une page en arrière-plan (le nom doit être celui du Worker).
+    { "binding": "WORKER_SELF_REFERENCE", "service": "carrieres-rdc" }
+  ],
+  // Cache des pages (espace KV « carrieres-rdc-cache »).
+  "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "2183f5ced4da4986a6cc9c5e92edc993" }],
+  // Dates de rafraîchissement à la demande (base D1 « carrieres-rdc-cache »).
+  "d1_databases": [
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "carrieres-rdc-cache", "database_id": "278d3549-0222-4abc-95ac-6f3d53e1fc71" }
+  ],
+  // Chaque matin à 6 h UTC (7 h à Kinshasa), comme l'ancienne tâche de Vercel.
+  "triggers": { "crons": ["0 6 * * *"] },
+  "observability": { "enabled": true }
+}

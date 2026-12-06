@@ -43,3 +43,8 @@ next-env.d.ts
 # logs locaux
 *.log
 lint-result.txt
+
+# cloudflare (OpenNext, Wrangler)
+.open-next
+.wrangler
+.dev.vars*

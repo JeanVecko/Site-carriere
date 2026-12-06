@@ -12,7 +12,10 @@ export const SITE_URL = (
     ? PRODUCTION_SITE_URL
     : process.env.VERCEL_URL
       ? `https://${process.env.VERCEL_URL}`
-      : "http://localhost:3000")
+      : // Hors Vercel (Cloudflare) : la version de production vise le domaine, le serveur de développement localhost.
+        process.env.NODE_ENV === "production"
+        ? PRODUCTION_SITE_URL
+        : "http://localhost:3000")
 ).replace(/\/$/, "");
 
 // Les pages ne redemandent pas les offres à l'API toutes les minutes (cela réveillait la base en continu) :

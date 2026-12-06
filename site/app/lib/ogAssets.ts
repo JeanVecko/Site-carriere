@@ -1,12 +1,21 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { SITE_URL } from "./server";
 
-// Ressources communes aux images générées côté serveur (kit de diffusion des offres, affiches de vœux).
+// Ressources communes aux images générées côté serveur (aperçus des offres, kit de diffusion, affiches de vœux).
 
 export async function logoDataUrl(): Promise<string | null> {
+  // Serveur Node (next start, Vercel) : lecture directe du fichier.
   try {
     const data = await readFile(join(process.cwd(), "public/og-logo.png"));
     return `data:image/png;base64,${data.toString("base64")}`;
+  } catch {
+    // Cloudflare Workers : pas de disque, le logo est demandé aux fichiers publics du site.
+  }
+  try {
+    const response = await fetch(`${SITE_URL}/og-logo.png`);
+    if (!response.ok) return null;
+    return `data:image/png;base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
   } catch {
     return null;
   }
