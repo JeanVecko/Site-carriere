@@ -3,6 +3,7 @@ import { ArrowRight, Building2, CalendarClock, Clock, MapPin, Star } from "lucid
 import VerifiedBadge from "./VerifiedBadge";
 import SaveOffer from "./SaveOffer";
 import { type Announcement, companyAvatar, daysLeft, decodeEntities, detailHref, formatDate, isExpired, timeAgo } from "../lib/api";
+import { displayTitle } from "../lib/titles";
 
 // Date limite proche (7 jours ou moins) : texte en rouge « Ferme aujourd’hui / demain / dans N jours ».
 function closingSoon(deadline?: string | null): string | null {
@@ -25,7 +26,7 @@ export default function OfferRow({ item, showCategory = false }: { item: Announc
           {avatar.initial}
         </span>
         <span className="pub-job-main">
-          <span className="pub-job-title">{decodeEntities(item.title)}</span>
+          <span className="pub-job-title">{displayTitle(decodeEntities(item.title))}</span>
           <span className="pub-job-meta">
             <span className="pub-company">
               <Building2 size={14} aria-hidden="true" /> {decodeEntities(item.company)}
