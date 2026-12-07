@@ -5,6 +5,9 @@
   "main": "cloudflare-worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Le site n'est servi que sur www.carrieresrdc.com (domaine personnalisé) : pas d'adresse de test en double.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
