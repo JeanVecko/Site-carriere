@@ -10,6 +10,14 @@ const ACRONYMS = new Set([
   "IA", "AI", "UX", "UI", "TV", "PMNS", "RISE", "SERA", "FONGI", "HF", "H/F", "F/H", "M/F", "BI", "SIG", "GIS", "ICT4D", "FMCG", "PR",
   "RSE", "CSR", "NIA", "MMG", "ITM", "IFC", "BAD", "AFDB", "CNSS", "INPP", "ONEM", "IPR", "DGI", "DGDA", "BCC", "TVA", "VIH", "HIV",
 ]);
+// Villes, provinces et pays : gardent leur majuscule (« Officier RH zone Kinshasa », « Superviseur Nord-Kivu »).
+const PLACES = new Set([
+  "kinshasa", "lubumbashi", "goma", "bukavu", "kolwezi", "kisangani", "matadi", "mbuji", "mayi", "kananga", "likasi", "kikwit",
+  "mbandaka", "uvira", "butembo", "beni", "bunia", "kindu", "kalemie", "kamina", "boma", "muanda", "moanda", "tshikapa", "gemena",
+  "isiro", "kenge", "inongo", "lusambo", "kabinda", "mwene", "ditu", "kasumbalesa", "fungurume", "kipushi", "kasai", "kasaï", "katanga",
+  "kivu", "ituri", "tanganyika", "lualaba", "kongo", "kwilu", "kwango", "maniema", "sankuru", "lomami", "tshopo", "equateur", "équateur",
+  "mongala", "ubangi", "uele", "tshuapa", "maï", "mai", "ndombe", "congo", "afrique", "brazzaville", "kigali", "kampala", "nairobi",
+]);
 const SMALL_FIRST = /^\p{Ll}/u;
 
 function isMostlyUpper(text: string) {
@@ -24,8 +32,9 @@ function lowerWord(word: string): string {
   return word.replace(/[\p{L}\d&]+/gu, (part) => {
     const bare = part.toUpperCase();
     if (ACRONYMS.has(bare) || /\d/.test(part)) return part;
-    // Mot entre parenthèses très court (« (PMNS) », « (E) » reste « (e) ») : sigle s'il fait 3 à 6 lettres.
-    return part.toLowerCase();
+    const lower = part.toLowerCase();
+    if (PLACES.has(lower)) return lower.charAt(0).toUpperCase() + lower.slice(1);
+    return lower;
   });
 }
 
@@ -43,5 +52,9 @@ export function displayTitle(raw: string): string {
   // Majuscule au début, et après un tiret long ou deux-points (« Ingénieur d'études – Infrastructures »).
   text = text.replace(/^(\P{L}*)(\p{L})/u, (_, lead, letter) => lead + letter.toUpperCase());
   text = text.replace(/([–—:]\s+)(\p{Ll})/gu, (_, sep, letter) => sep + letter.toUpperCase());
+  // Provinces composées : « nord-Kivu » → « Nord-Kivu », « haut-Katanga » → « Haut-Katanga ».
+  text = text.replace(/(^|[^\p{L}])(nord|sud|haut|bas)-(?=\p{Lu})/gu, (_, lead, word) => lead + word.charAt(0).toUpperCase() + word.slice(1) + "-");
+  // « Kasaï-oriental » → « Kasaï-Oriental », « Kongo-central » → « Kongo-Central ».
+  text = text.replace(/(\p{Lu}\p{Ll}+-)(oriental|central|occidental)(?![\p{L}])/gu, (_, place, word) => place + word.charAt(0).toUpperCase() + word.slice(1));
   return SMALL_FIRST.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
