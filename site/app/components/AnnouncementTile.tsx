@@ -3,7 +3,6 @@ import { Building2, CalendarClock, MapPin, Megaphone, Star } from "lucide-react"
 import VerifiedBadge from "./VerifiedBadge";
 import SaveOffer from "./SaveOffer";
 import { type Announcement, companyAvatar, decodeEntities, detailHref, formatDate, isExpired, mediaUrl, timeAgo } from "../lib/api";
-import { displayTitle } from "../lib/titles";
 
 // Carte visuelle d'une annonce (page Annonces) : vignette de l'image jointe, ou visuel de remplacement.
 export default function AnnouncementTile({ item }: { item: Announcement }) {
@@ -33,7 +32,7 @@ export default function AnnouncementTile({ item }: { item: Announcement }) {
           <span className="pub-tile-date" suppressHydrationWarning>
             {timeAgo(item.created_at)}
           </span>
-          <span className="pub-tile-title">{displayTitle(decodeEntities(item.title))}</span>
+          <span className="pub-tile-title">{decodeEntities(item.title)}</span>
           <span className="pub-tile-meta">
             <span className="pub-company">
               <Building2 size={13} aria-hidden="true" /> {decodeEntities(item.company)}
