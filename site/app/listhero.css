@@ -10,11 +10,10 @@
   --lh-muted: #64748f;
   --lh-line: #dbe3ef;
   --lh-card: #fff;
-  --lh-accent: #1d5fb4;
+  --lh-accent: var(--pub-gold);   /* doré du logo (« RDC ») */
   --lh-icon-bg: #eaf0fb;
   background:
     radial-gradient(520px 300px at 100% 0%, rgba(240, 185, 11, .16), transparent 70%),
-    radial-gradient(640px 360px at 0% 100%, rgba(29, 95, 180, .10), transparent 70%),
     linear-gradient(180deg, #f8fafd 0%, #edf2fa 100%);
   border-bottom: 1px solid var(--lh-line);
   isolation: isolate;
@@ -78,8 +77,8 @@
   margin: 16px 0 0;
   padding: 6px 14px 6px 10px;
 }
-.lh-pulse { background: #16a34a; border-radius: 50%; height: 8px; position: relative; width: 8px; }
-.lh-pulse::after { animation: lh-ping 2s ease-out infinite; border: 2px solid #16a34a; border-radius: 50%; content: ""; inset: -4px; position: absolute; }
+.lh-pulse { background: var(--pub-gold); border-radius: 50%; height: 8px; position: relative; width: 8px; }
+.lh-pulse::after { animation: lh-ping 2s ease-out infinite; border: 2px solid var(--pub-gold); border-radius: 50%; content: ""; inset: -4px; position: absolute; }
 @keyframes lh-ping { from { opacity: .7; transform: scale(.6); } to { opacity: 0; transform: scale(1.6); } }
 
 /* ----- Titre et introduction ----- */
@@ -196,11 +195,11 @@ html[data-theme="dark"] .lh {
   --lh-muted: #8fa3c2;
   --lh-line: #2a3d63;
   --lh-card: #13223f;
-  --lh-accent: #f5c84c;
+  --lh-accent: var(--pub-gold-2);
   --lh-icon-bg: #1b3460;
   background:
     radial-gradient(560px 320px at 100% 0%, rgba(240, 185, 11, .14), transparent 70%),
-    radial-gradient(700px 420px at 0% 100%, rgba(41, 98, 196, .28), transparent 70%),
+    radial-gradient(700px 420px at 0% 100%, rgba(15, 61, 128, .35), transparent 70%),
     linear-gradient(180deg, #0d1f40 0%, #0a1629 100%);
   border-bottom-color: #1d2c47;
 }
@@ -208,8 +207,8 @@ html[data-theme="dark"] .lh::before { background-image: radial-gradient(rgba(143
 html[data-theme="dark"] .lh::after { opacity: .4; }
 html[data-theme="dark"] .lh-kicker { background: rgba(255, 255, 255, .05); box-shadow: none; color: #dbe6f7; }
 html[data-theme="dark"] .lh-pulse,
-html[data-theme="dark"] .lh-pulse::after { border-color: #34d399; }
-html[data-theme="dark"] .lh-pulse { background: #34d399; }
+html[data-theme="dark"] .lh-pulse::after { border-color: var(--pub-gold-2); }
+html[data-theme="dark"] .lh-pulse { background: var(--pub-gold-2); }
 html[data-theme="dark"] .lh-search { box-shadow: 0 26px 54px -24px rgba(0, 0, 0, .7); }
 html[data-theme="dark"] .lh-search:focus-within { box-shadow: 0 0 0 4px rgba(240, 185, 11, .16), 0 26px 54px -24px rgba(0, 0, 0, .7); }
 html[data-theme="dark"] .lh-field { color: #8fb4ff; }

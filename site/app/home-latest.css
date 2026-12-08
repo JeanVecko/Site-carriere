@@ -1,0 +1,85 @@
+/* Accueil : « Dernières offres d'emploi » en grille de cartes, aux couleurs du logo (marine et doré). */
+.hl { padding-bottom: 44px; padding-top: 56px; }
+
+.hl-head { align-items: flex-end; display: flex; gap: 24px; justify-content: space-between; margin-bottom: 26px; }
+.hl-kicker { color: #9a7400; font-size: 12px; font-weight: 700; letter-spacing: .12em; margin: 0 0 8px; text-transform: uppercase; }
+.hl-head h2 { color: var(--pub-navy); font-size: clamp(24px, 2.6vw, 32px); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+.hl-sub { color: var(--pub-muted); font-size: 15px; margin: 12px 0 0; }
+
+/* Signature du logo : barre marine, deux traits obliques, barre dorée */
+.hl-brandline { align-items: center; display: flex; gap: 4px; height: 5px; margin-top: 14px; }
+.hl-brandline i { display: block; flex: none; height: 5px; }
+.hl-brandline i:nth-child(1) { background: var(--pub-navy); border-radius: 3px 0 0 3px; width: 56px; }
+.hl-brandline i:nth-child(2) { background: var(--pub-navy); transform: skewX(-35deg); width: 7px; }
+.hl-brandline i:nth-child(3) { background: var(--pub-gold); transform: skewX(-35deg); width: 7px; }
+.hl-brandline i:nth-child(4) { background: var(--pub-gold); border-radius: 0 3px 3px 0; width: 34px; }
+
+.hl-all { align-items: center; border: 1px solid var(--pub-border); border-radius: 10px; color: var(--pub-navy); display: inline-flex; flex: none; font-size: 14px; font-weight: 700; gap: 8px; padding: 11px 16px; text-decoration: none; transition: background .15s, border-color .15s, color .15s; }
+.hl-all:hover { background: var(--pub-navy); border-color: var(--pub-navy); color: #fff; }
+
+/* Grille */
+.hl-grid { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.hl-card-host { position: relative; }
+.hl-card { background: #fff; border: 1px solid var(--pub-border); border-radius: 14px; color: inherit; display: flex; flex-direction: column; gap: 14px; height: 100%; overflow: hidden; padding: 20px 20px 16px; position: relative; text-decoration: none; transition: border-color .18s, box-shadow .18s, transform .18s; }
+.hl-card::before { background: linear-gradient(90deg, var(--pub-navy) 0 62%, var(--pub-gold) 62% 100%); content: ""; height: 3px; left: 0; opacity: 0; position: absolute; right: 0; top: 0; transition: opacity .18s; }
+.hl-card:hover { border-color: #c9d5e8; box-shadow: 0 16px 34px rgba(9, 45, 99, .10); transform: translateY(-2px); }
+.hl-card:hover::before { opacity: 1; }
+.hl-card:focus-visible { outline: 3px solid var(--pub-gold-2); outline-offset: 2px; }
+
+.hl-card-top { align-items: center; display: flex; gap: 12px; padding-right: 44px; }
+.hl-avatar { align-items: center; background: #e8eef8; border-radius: 10px; color: var(--pub-navy); display: inline-flex; flex: none; font-size: 17px; font-weight: 800; height: 42px; justify-content: center; width: 42px; }
+.hl-avatar.is-gold { background: var(--pub-gold-soft); color: #8a6700; }
+.hl-company { align-items: center; display: flex; gap: 5px; min-width: 0; }
+.hl-company-name { color: var(--pub-navy); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.hl-title { -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--pub-text); display: -webkit-box; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; min-height: calc(17px * 1.35 * 2); overflow: hidden; }
+.hl-card:hover .hl-title { color: var(--pub-navy); }
+
+.hl-meta { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.hl-city { align-items: center; color: var(--pub-muted); display: inline-flex; font-size: 13.5px; gap: 5px; }
+.hl-contract { background: #eef2f8; border-radius: 999px; color: var(--pub-navy); font-size: 12.5px; font-weight: 700; padding: 4px 10px; }
+.hl-ago { color: var(--pub-muted); font-size: 12.5px; margin-left: auto; }
+
+.hl-foot { align-items: center; border-top: 1px solid var(--pub-border); display: flex; gap: 10px; justify-content: space-between; margin-top: auto; padding-top: 14px; }
+.hl-deadline { align-items: center; color: var(--pub-muted); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; }
+.hl-deadline svg { color: var(--pub-gold); }
+.hl-deadline.is-soon { color: #b42318; }
+.hl-deadline.is-soon svg { color: #b42318; }
+.hl-go { align-items: center; background: #f1f4f9; border-radius: 9px; color: var(--pub-navy); display: inline-flex; height: 34px; justify-content: center; transition: background .18s, color .18s; width: 34px; }
+.hl-card:hover .hl-go { background: var(--pub-navy); color: #fff; }
+
+.hl-card-host > .pub-save { height: 34px; position: absolute; right: 16px; top: 24px; width: 34px; z-index: 2; }
+
+/* Mode sombre */
+html[data-theme="dark"] .hl-kicker { color: var(--pub-gold-2); }
+html[data-theme="dark"] .hl-head h2 { color: #fff; }
+html[data-theme="dark"] .hl-brandline i:nth-child(-n+2) { background: #f2f6fc; }
+html[data-theme="dark"] .hl-brandline i:nth-child(n+3) { background: var(--pub-gold-2); }
+html[data-theme="dark"] .hl-all { border-color: #2c4170; color: #e6edf8; }
+html[data-theme="dark"] .hl-all:hover { background: var(--pub-gold-2); border-color: var(--pub-gold-2); color: var(--pub-navy-3); }
+html[data-theme="dark"] .hl-card { background: #121f38; border-color: #233453; }
+html[data-theme="dark"] .hl-card::before { background: linear-gradient(90deg, #f2f6fc 0 62%, var(--pub-gold-2) 62% 100%); }
+html[data-theme="dark"] .hl-card:hover { border-color: #34507f; box-shadow: 0 16px 34px rgba(0, 0, 0, .35); }
+html[data-theme="dark"] .hl-avatar { background: #1d3157; color: #dbe6f7; }
+html[data-theme="dark"] .hl-avatar.is-gold { background: #3a2f10; color: var(--pub-gold-2); }
+html[data-theme="dark"] .hl-company-name { color: #9fc0f0; }
+html[data-theme="dark"] .hl-title, html[data-theme="dark"] .hl-card:hover .hl-title { color: #fff; }
+html[data-theme="dark"] .hl-contract { background: #1d3157; color: #dbe6f7; }
+html[data-theme="dark"] .hl-foot { border-top-color: #233453; }
+html[data-theme="dark"] .hl-deadline svg { color: var(--pub-gold-2); }
+html[data-theme="dark"] .hl-deadline.is-soon, html[data-theme="dark"] .hl-deadline.is-soon svg { color: #ff8a7a; }
+html[data-theme="dark"] .hl-go { background: #1d3157; color: #dbe6f7; }
+html[data-theme="dark"] .hl-card:hover .hl-go { background: var(--pub-gold-2); color: var(--pub-navy-3); }
+
+/* Tablette et téléphone */
+@media (max-width: 1100px) {
+  .hl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .hl { padding-top: 38px; }
+  .hl-head { align-items: flex-start; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+  .hl-grid { gap: 12px; grid-template-columns: 1fr; }
+  .hl-card { padding: 16px 16px 14px; }
+  .hl-title { font-size: 16px; min-height: 0; }
+  .hl-card-host > .pub-save { right: 12px; top: 19px; }
+}
