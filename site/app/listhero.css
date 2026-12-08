@@ -1,0 +1,251 @@
+/* =====================================================================
+   Bandeau des pages de liste (Offres d'emploi, Annonces, Formations, Appels d'offres, pages des villes
+   et des types de contrat) : fil d'Ariane, compteur, titre, recherche, raccourcis et encadré « En bref ».
+   Chargé en dernier (layout.tsx). Thème clair par défaut, thème sombre avec html[data-theme="dark"].
+   ===================================================================== */
+
+.lh {
+  --lh-ink: #06214a;
+  --lh-text: #44556f;
+  --lh-muted: #64748f;
+  --lh-line: #dbe3ef;
+  --lh-card: #fff;
+  --lh-accent: #1d5fb4;
+  --lh-icon-bg: #eaf0fb;
+  background:
+    radial-gradient(520px 300px at 100% 0%, rgba(240, 185, 11, .16), transparent 70%),
+    radial-gradient(640px 360px at 0% 100%, rgba(29, 95, 180, .10), transparent 70%),
+    linear-gradient(180deg, #f8fafd 0%, #edf2fa 100%);
+  border-bottom: 1px solid var(--lh-line);
+  isolation: isolate;
+  overflow: hidden;
+  padding: 26px 0 34px;
+  position: relative;
+}
+/* Trame de points discrète, plus visible à droite */
+.lh::before {
+  background-image: radial-gradient(rgba(9, 45, 99, .16) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  content: "";
+  inset: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 35%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 35%, #000 100%);
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+/* Fin trait doré en bas */
+.lh::after {
+  background: linear-gradient(90deg, transparent, var(--pub-gold-2) 30%, var(--pub-gold-2) 70%, transparent);
+  bottom: 0;
+  content: "";
+  height: 2px;
+  left: 0;
+  opacity: .55;
+  position: absolute;
+  right: 0;
+}
+
+.lh-grid { align-items: center; display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr) 290px; }
+.lh-main { min-width: 0; }
+.lh-main > * { animation: fade-up .7s var(--ease-out, ease) both; }
+.lh-main > :nth-child(2) { animation-delay: .05s; }
+.lh-main > :nth-child(3) { animation-delay: .1s; }
+.lh-main > :nth-child(4) { animation-delay: .15s; }
+.lh-main > :nth-child(5) { animation-delay: .2s; }
+.lh-main > :nth-child(6) { animation-delay: .25s; }
+.lh-panel { animation: fade-up .8s var(--ease-out, ease) .2s both; }
+
+/* ----- Fil d'Ariane ----- */
+.lh-crumbs { align-items: center; color: var(--lh-muted); display: flex; flex-wrap: wrap; font-size: 13px; gap: 6px; }
+.lh-crumbs a { color: var(--lh-muted); transition: color .15s; }
+.lh-crumbs a:hover { color: var(--lh-ink); }
+.lh-crumbs svg { opacity: .6; }
+.lh-crumbs [aria-current] { color: var(--lh-ink); font-weight: 700; }
+
+/* ----- Compteur « 45 offres ouvertes » ----- */
+.lh-kicker {
+  align-items: center;
+  background: var(--lh-card);
+  border: 1px solid var(--lh-line);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(9, 45, 99, .06);
+  color: var(--lh-ink);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 9px;
+  margin: 16px 0 0;
+  padding: 6px 14px 6px 10px;
+}
+.lh-pulse { background: #16a34a; border-radius: 50%; height: 8px; position: relative; width: 8px; }
+.lh-pulse::after { animation: lh-ping 2s ease-out infinite; border: 2px solid #16a34a; border-radius: 50%; content: ""; inset: -4px; position: absolute; }
+@keyframes lh-ping { from { opacity: .7; transform: scale(.6); } to { opacity: 0; transform: scale(1.6); } }
+
+/* ----- Titre et introduction ----- */
+.lh h1 {
+  color: var(--lh-ink);
+  font-size: clamp(30px, 4.2vw, 46px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.08;
+  margin: 14px 0 10px;
+}
+.lh h1 em { color: var(--lh-accent); font-style: normal; }
+.lh-intro { color: var(--lh-text); font-size: 16px; line-height: 1.6; margin: 0; max-width: 620px; }
+
+/* ----- Recherche ----- */
+.lh-search {
+  align-items: center;
+  background: var(--lh-card);
+  border: 1px solid var(--lh-line);
+  border-radius: 18px;
+  box-shadow: 0 22px 46px -22px rgba(9, 45, 99, .38), 0 2px 6px rgba(9, 45, 99, .05);
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  margin-top: 24px;
+  max-width: 820px;
+  padding: 7px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.lh-search:has(.lh-field:only-of-type) { grid-template-columns: minmax(0, 1fr) auto; }
+.lh-search:focus-within { border-color: var(--pub-gold-2); box-shadow: 0 0 0 4px rgba(240, 185, 11, .18), 0 22px 46px -22px rgba(9, 45, 99, .38); }
+.lh-field { align-items: center; color: var(--pub-navy); display: flex; gap: 11px; height: 52px; padding: 0 16px; position: relative; }
+.lh-field + .lh-field { border-left: 1px solid var(--lh-line); }
+.lh-field input,
+.lh-field select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--lh-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  min-width: 0;
+  outline: 0;
+  padding: 0;
+  width: 100%;
+}
+.lh-field input::placeholder { color: #8a98ae; font-weight: 400; }
+.lh-field select { cursor: pointer; padding-right: 26px; }
+.lh-caret { color: var(--lh-muted); pointer-events: none; position: absolute; right: 14px; }
+.lh-submit {
+  align-items: center;
+  background: var(--pub-navy);
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 8px;
+  height: 50px;
+  justify-content: center;
+  padding: 0 24px;
+  transition: background .15s, transform .15s;
+}
+.lh-submit:hover { background: var(--pub-navy-2); }
+.lh-submit:active { transform: scale(.98); }
+.lh-submit:focus-visible { outline: 3px solid var(--pub-gold-2); outline-offset: 2px; }
+
+/* ----- Raccourcis (types de contrat) et alerte e-mail ----- */
+.lh-chips { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.lh-chips > span { color: var(--lh-muted); font-size: 13px; font-weight: 600; margin-right: 2px; }
+.lh-chips a,
+.lh-alert {
+  background: var(--lh-card);
+  border: 1px solid var(--lh-line);
+  border-radius: 999px;
+  color: var(--lh-ink);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 13px;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.lh-chips a:hover,
+.lh-alert:hover { background: #fff8e1; border-color: var(--pub-gold-2); }
+.lh-alert { align-items: center; display: inline-flex; font-size: 14px; gap: 8px; margin-top: 16px; padding: 9px 16px; }
+.lh-alert svg { color: var(--pub-gold); }
+
+/* ----- Encadré « En bref » (ordinateur et tablette) ----- */
+.lh-panel {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid var(--lh-line);
+  border-radius: 22px;
+  box-shadow: 0 24px 50px -28px rgba(9, 45, 99, .4);
+  list-style: none;
+  margin: 0;
+  padding: 8px 18px;
+}
+.lh-panel li { align-items: center; column-gap: 14px; display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 14px 0; }
+.lh-panel li + li { border-top: 1px dashed var(--lh-line); }
+.lh-panel-icon { align-items: center; background: var(--lh-icon-bg); border-radius: 13px; color: var(--pub-navy); display: flex; grid-row: span 2; height: 44px; justify-content: center; width: 44px; }
+.lh-panel-icon.is-gold { background: #fff4d1; color: #a87900; }
+.lh-panel strong { color: var(--lh-ink); font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh-panel small { color: var(--lh-muted); font-size: 13px; line-height: 1.35; }
+
+/* ----- Thème sombre ----- */
+html[data-theme="dark"] .lh {
+  --lh-ink: #f2f6fc;
+  --lh-text: #b6c4da;
+  --lh-muted: #8fa3c2;
+  --lh-line: #2a3d63;
+  --lh-card: #13223f;
+  --lh-accent: #f5c84c;
+  --lh-icon-bg: #1b3460;
+  background:
+    radial-gradient(560px 320px at 100% 0%, rgba(240, 185, 11, .14), transparent 70%),
+    radial-gradient(700px 420px at 0% 100%, rgba(41, 98, 196, .28), transparent 70%),
+    linear-gradient(180deg, #0d1f40 0%, #0a1629 100%);
+  border-bottom-color: #1d2c47;
+}
+html[data-theme="dark"] .lh::before { background-image: radial-gradient(rgba(143, 180, 255, .14) 1px, transparent 1.3px); }
+html[data-theme="dark"] .lh::after { opacity: .4; }
+html[data-theme="dark"] .lh-kicker { background: rgba(255, 255, 255, .05); box-shadow: none; color: #dbe6f7; }
+html[data-theme="dark"] .lh-pulse,
+html[data-theme="dark"] .lh-pulse::after { border-color: #34d399; }
+html[data-theme="dark"] .lh-pulse { background: #34d399; }
+html[data-theme="dark"] .lh-search { box-shadow: 0 26px 54px -24px rgba(0, 0, 0, .7); }
+html[data-theme="dark"] .lh-search:focus-within { box-shadow: 0 0 0 4px rgba(240, 185, 11, .16), 0 26px 54px -24px rgba(0, 0, 0, .7); }
+html[data-theme="dark"] .lh-field { color: #8fb4ff; }
+html[data-theme="dark"] .lh-field input::placeholder { color: #7488a8; }
+html[data-theme="dark"] .lh-field select option { background: #13223f; color: #e7edf7; }
+html[data-theme="dark"] .lh-submit { background: var(--pub-gold-2); color: #06214a; }
+html[data-theme="dark"] .lh-submit:hover { background: #ffc933; }
+html[data-theme="dark"] .lh-chips a,
+html[data-theme="dark"] .lh-alert { background: rgba(255, 255, 255, .04); }
+html[data-theme="dark"] .lh-chips a:hover,
+html[data-theme="dark"] .lh-alert:hover { background: rgba(240, 185, 11, .1); border-color: var(--pub-gold-2); color: #fff; }
+html[data-theme="dark"] .lh-panel { background: rgba(19, 34, 63, .72); box-shadow: 0 26px 54px -28px rgba(0, 0, 0, .75); }
+html[data-theme="dark"] .lh-panel-icon { color: #a9c5ff; }
+html[data-theme="dark"] .lh-panel-icon.is-gold { background: #3a2f0c; color: #f5c84c; }
+
+/* ----- Tablette : encadré plus étroit ----- */
+@media (max-width: 1100px) {
+  .lh-grid { grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; }
+  .lh-panel { padding: 4px 14px; }
+  .lh-panel strong { font-size: 18px; }
+}
+
+/* ----- Téléphone : une colonne, recherche empilée, encadré masqué ----- */
+@media (max-width: 860px) {
+  .lh { padding: 18px 0 24px; }
+  .lh-grid { display: block; }
+  .lh-panel { display: none; }
+  .lh-kicker { font-size: 12px; margin-top: 12px; }
+  .lh h1 { font-size: clamp(28px, 8vw, 36px); margin: 12px 0 8px; }
+  .lh-intro { font-size: 15px; }
+  .lh-search,
+  .lh-search:has(.lh-field:only-of-type) { grid-template-columns: minmax(0, 1fr); margin-top: 18px; padding: 6px; }
+  .lh-field { height: 50px; padding: 0 12px; }
+  .lh-field + .lh-field { border-left: 0; border-top: 1px solid var(--lh-line); }
+  .lh-submit { margin-top: 6px; width: 100%; }
+  .lh-chips { flex-wrap: nowrap; margin-left: -16px; margin-right: -16px; overflow-x: auto; padding: 0 16px 2px; scrollbar-width: none; }
+  .lh-chips::-webkit-scrollbar { display: none; }
+  .lh-chips > * { flex: none; }
+}

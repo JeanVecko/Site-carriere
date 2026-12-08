@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/app/components/Link";
-import { Bell, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { BadgeCheck, Bell, Briefcase, ChevronDown, ChevronRight, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { Announcement, apiRequest, decodeEntities, isExpired, isTraining } from "../lib/api";
 import OfferRow from "./OfferRow";
 import AnnouncementTile from "./AnnouncementTile";
@@ -167,6 +167,22 @@ export default function CategoryList({
       return String(b.created_at).localeCompare(String(a.created_at));
     });
   const openCount = filtered.filter((item) => !isExpired(item)).length;
+  // Bandeau : nombre total d'offres ouvertes, titre en deux parties (la fin en couleur) et phrase d'introduction.
+  const openAll = all.filter((item) => !isExpired(item)).length;
+  // « appel d'offres » est masculin, les autres catégories sont féminines.
+  const masculine = category === "tenders";
+  const openLabel = `ouvert${masculine ? "" : "e"}${openAll > 1 ? "s" : ""}`;
+  const updatedLabel = masculine ? "mis à jour" : "mises à jour";
+  const heading = place
+    ? { lead: `${config.title} à`, accent: place.name }
+    : topic
+      ? { lead: topic.heading.replace(/ en RDC$/, ""), accent: "en RDC" }
+      : { lead: config.title, accent: "en RDC" };
+  const intro = place
+    ? `Les postes ouverts à ${place.name} dans les entreprises, ONG et institutions, mis à jour chaque jour.`
+    : topic
+      ? topic.intro
+      : config.intro;
   const activeFilters = contracts.length + (city ? 1 : 0) + (period !== "all" ? 1 : 0) + (price ? 1 : 0);
 
   const resetPaging = () => setShown(PAGE_SIZE);
@@ -184,66 +200,110 @@ export default function CategoryList({
 
   return (
     <main>
-      <section className="pub-list-hero">
-        <div className="pub-container">
-          <nav className="pub-breadcrumb pub-breadcrumb-light" aria-label="Fil d’Ariane">
-            <Link href="/">Accueil</Link> <span aria-hidden="true">/</span>{" "}
-            {place || topic ? (
-              <>
-                <Link href="/offres">{config.title}</Link> <span aria-hidden="true">/</span> <span>{place ? place.name : topic!.label}</span>
-              </>
-            ) : (
-              <span>{config.title}</span>
-            )}
-          </nav>
-          <h1>{place ? `${config.title} à ${place.name}` : topic ? topic.heading : config.title}</h1>
-          <p>
-            {place
-              ? `Les postes ouverts à ${place.name} dans les entreprises, ONG et institutions, mis à jour chaque jour.`
-              : topic
-                ? topic.intro
-                : config.intro}
-          </p>
-          <form className="pub-list-search" role="search" onSubmit={(event) => event.preventDefault()}>
-            <label>
-              <Search size={18} aria-hidden="true" />
-              <input
-                type="search"
-                placeholder={trainings ? "Informatique, gestion, anglais, centre…" : "Poste, entreprise, mot-clé…"}
-                aria-label={`Rechercher parmi les ${config.title.toLowerCase()}`}
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  resetPaging();
-                }}
-              />
-            </label>
-            {!place && (
-            <label>
-              <MapPin size={18} aria-hidden="true" />
-              <select
-                aria-label="Ville"
-                value={city}
-                onChange={(event) => {
-                  setCity(event.target.value);
-                  resetPaging();
-                }}
-              >
-                <option value="">Toutes les villes</option>
-                {cityCounts.map(([value]) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
+      <section className="lh">
+        <div className="pub-container lh-grid">
+          <div className="lh-main">
+            <nav className="lh-crumbs" aria-label="Fil d’Ariane">
+              <Link href="/">Accueil</Link>
+              <ChevronRight size={14} aria-hidden="true" />
+              {place || topic ? (
+                <>
+                  <Link href="/offres">{config.title}</Link>
+                  <ChevronRight size={14} aria-hidden="true" />
+                  <span aria-current="page">{place ? place.name : topic!.label}</span>
+                </>
+              ) : (
+                <span aria-current="page">{config.title}</span>
+              )}
+            </nav>
+            <p className="lh-kicker">
+              <span className="lh-pulse" aria-hidden="true" />
+              {openAll} {openAll > 1 ? config.plural : config.noun} {openLabel} · {updatedLabel} chaque jour
+            </p>
+            <h1>
+              {heading.lead} <em>{heading.accent}</em>
+            </h1>
+            <p className="lh-intro">{intro}</p>
+            <form
+              className="lh-search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                document.getElementById("resultats")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              <label className="lh-field">
+                <Search size={19} aria-hidden="true" />
+                <input
+                  type="search"
+                  placeholder={trainings ? "Informatique, gestion, anglais, centre…" : "Poste, entreprise, mot-clé…"}
+                  aria-label={`Rechercher parmi les ${config.title.toLowerCase()}`}
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    resetPaging();
+                  }}
+                />
+              </label>
+              {!place && (
+                <label className="lh-field">
+                  <MapPin size={19} aria-hidden="true" />
+                  <select
+                    aria-label="Ville"
+                    value={city}
+                    onChange={(event) => {
+                      setCity(event.target.value);
+                      resetPaging();
+                    }}
+                  >
+                    <option value="">Toutes les villes</option>
+                    {cityCounts.map(([value]) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="lh-caret" size={18} aria-hidden="true" />
+                </label>
+              )}
+              <button type="submit" className="lh-submit">
+                <Search size={18} aria-hidden="true" />
+                <span>Rechercher</span>
+              </button>
+            </form>
+            {category === "jobs" && !place && (topic ? topic.others : contractLinks).length > 0 && (
+              <div className="lh-chips">
+                <span>{topic ? "Autres contrats :" : "Par contrat :"}</span>
+                {(topic ? topic.others : contractLinks).map((link) => (
+                  <Link key={link.slug} href={contractHref(link.slug)}>
+                    {link.label}
+                  </Link>
                 ))}
-              </select>
-            </label>
+              </div>
             )}
-          </form>
-          {place && (
-            <Link className="pub-city-alert" href={`/alertes?ville=${encodeURIComponent(place.name)}`}>
-              <Bell size={16} aria-hidden="true" /> Recevoir les nouvelles offres de {place.name} par e-mail
-            </Link>
-          )}
+            {place && (
+              <Link className="lh-alert" href={`/alertes?ville=${encodeURIComponent(place.name)}`}>
+                <Bell size={16} aria-hidden="true" /> Recevoir les nouvelles offres de {place.name} par e-mail
+              </Link>
+            )}
+          </div>
+          <ul className="lh-panel" aria-label="En bref">
+            <li>
+              <span className="lh-panel-icon"><Briefcase size={20} aria-hidden="true" /></span>
+              <strong>{openAll}</strong>
+              <small>{openAll > 1 ? config.plural : config.noun} {openLabel}</small>
+            </li>
+            <li>
+              <span className="lh-panel-icon"><MapPin size={20} aria-hidden="true" /></span>
+              <strong>{place ? place.name : cityCounts.length}</strong>
+              <small>{place ? "ville sélectionnée" : cityCounts.length > 1 ? "villes en RDC" : "ville en RDC"}</small>
+            </li>
+            <li>
+              <span className="lh-panel-icon is-gold"><BadgeCheck size={20} aria-hidden="true" /></span>
+              <strong>Gratuit</strong>
+              <small>accès libre, sans inscription</small>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -335,7 +395,7 @@ export default function CategoryList({
           </button>
         </aside>
 
-        <section className="pub-results" aria-label={`Liste des ${config.title.toLowerCase()}`}>
+        <section className="pub-results" id="resultats" aria-label={`Liste des ${config.title.toLowerCase()}`}>
           <div className="pub-results-bar">
             <p>
               {items === null ? (
