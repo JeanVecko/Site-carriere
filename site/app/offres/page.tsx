@@ -6,7 +6,10 @@ import SiteFooter from "../components/SiteFooter";
 import { fetchAnnouncements } from "../lib/server";
 
 export const metadata: Metadata = {
-  title: "Offres d’emploi — Carrières RDC",
+  title: "Offres d’emploi en RDC — recrutements du jour | Carrières RDC",
+  description:
+    "Toutes les offres d’emploi ouvertes en République démocratique du Congo : CDI, CDD, stages et consultances, à Kinshasa, Lubumbashi, Goma et dans les autres villes. Mises à jour chaque jour.",
+  alternates: { canonical: "/offres" },
 };
 
 // Liste préparée côté serveur et mise en cache (affichage immédiat), rafraîchie à chaque publication et chaque matin.

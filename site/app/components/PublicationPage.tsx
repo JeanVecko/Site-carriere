@@ -26,6 +26,7 @@ import SaveOffer from "./SaveOffer";
 import CompanyLogo from "./CompanyLogo";
 import OfferDescription from "./OfferDescription";
 import { displayTitle } from "../lib/titles";
+import { citiesOf } from "../lib/cities";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
 import {
   companyHref,
@@ -100,23 +101,45 @@ function summary(item: Announcement): string {
   return text.length > 155 ? `${text.slice(0, 152)}…` : text;
 }
 
+// Titre pour Google : « Comptable à Kinshasa — Société X | Carrières RDC ». Les gens cherchent le poste et la
+// ville ; le titre est remis en minuscules s'il est écrit tout en majuscules (sigles conservés).
+function seoTitle(item: Announcement): string {
+  const title = displayTitle(decodeEntities(item.title));
+  const city = citiesOf(item)[0]?.name;
+  const withCity =
+    item.category === "Offre d’emploi" && city && !title.toLowerCase().includes(city.toLowerCase()) ? `${title} à ${city}` : title;
+  return `${withCity} — ${decodeEntities(item.company)} | Carrières RDC`;
+}
+
+// Description pour Google : le type de contrat et la ville d'abord (« Offre d'emploi CDI à Kinshasa chez X. »),
+// puis le début du texte de l'offre.
+function seoDescription(item: Announcement): string {
+  if (item.category !== "Offre d’emploi") return summary(item);
+  const city = citiesOf(item)[0]?.name;
+  const contract = item.contract_type && item.contract_type !== "Autre" ? ` ${item.contract_type}` : "";
+  const lead = `Offre d’emploi${contract}${city ? ` à ${city}` : " en RDC"} chez ${decodeEntities(item.company)}. `;
+  const full = lead + paragraphs(item.description || "").join(" ").replace(/\s+/g, " ").trim();
+  return full.length > 158 ? `${full.slice(0, 155)}…` : full;
+}
+
 export async function publicationMetadata({ params }: PublicationProps): Promise<Metadata> {
   const item = await fetchAnnouncement(keyFromSlug((await params).slug));
   if (!item) return { title: "Publication introuvable — Carrières RDC" };
-  const title = `${decodeEntities(item.title)} — ${decodeEntities(item.company)} — Carrières RDC`;
+  const title = seoTitle(item);
+  const description = seoDescription(item);
   return {
     title,
-    description: summary(item),
+    description,
     alternates: { canonical: `${SITE_URL}${detailHref(item)}` },
     openGraph: {
       title,
-      description: summary(item),
+      description,
       url: `${SITE_URL}${detailHref(item)}`,
       type: "article",
       siteName: "Carrières RDC",
       locale: "fr_CD",
     },
-    twitter: { card: "summary_large_image", title, description: summary(item) },
+    twitter: { card: "summary_large_image", title, description },
     robots: isExpired(item) ? { index: false } : undefined,
   };
 }
@@ -126,14 +149,22 @@ function jobPostingJsonLd(item: Announcement) {
   const data: Record<string, unknown> = {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
-    title: decodeEntities(item.title),
+    title: displayTitle(decodeEntities(item.title)),
+    url: `${SITE_URL}${detailHref(item)}`,
+    identifier: { "@type": "PropertyValue", name: decodeEntities(item.company), value: String(item.id) },
     description: paragraphs(item.description || "").map((p) => `<p>${escapeForHtml(p)}</p>`).join(""),
     datePosted: item.created_at,
-    hiringOrganization: { "@type": "Organization", name: decodeEntities(item.company) },
-    jobLocation: {
-      "@type": "Place",
-      address: { "@type": "PostalAddress", addressLocality: decodeEntities(item.location), addressCountry: "CD" },
+    hiringOrganization: {
+      "@type": "Organization",
+      name: decodeEntities(item.company),
+      // Page de l'entreprise sur le site, quand sa fiche est publiée.
+      ...(item.company_slug ? { sameAs: `${SITE_URL}${companyHref(item.company_slug)}` } : {}),
     },
+    // Une adresse par ville reconnue (« Kinshasa et Goma » → deux lieux) : Google classe l'offre dans chaque ville.
+    jobLocation: (citiesOf(item).length ? citiesOf(item).map((city) => city.name) : [decodeEntities(item.location)]).map((locality) => ({
+      "@type": "Place",
+      address: { "@type": "PostalAddress", addressLocality: locality, addressCountry: "CD" },
+    })),
     directApply: false,
   };
   if (item.deadline) data.validThrough = `${item.deadline}T23:59:59+01:00`;

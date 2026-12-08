@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "@/app/components/Link";
 import { Bell, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { Announcement, apiRequest, decodeEntities, isExpired, isTraining } from "../lib/api";
 import OfferRow from "./OfferRow";
 import AnnouncementTile from "./AnnouncementTile";
 import { cityHref } from "../lib/cities";
+import { contractHref, contractsWithJobs } from "../lib/contracts";
 
 const CATEGORIES: Record<string, { value: string; title: string; intro: string; noun: string; plural: string }> = {
   jobs: {
@@ -80,7 +80,25 @@ function countBy(items: Announcement[], key: (item: Announcement) => string): Ar
 // Page d'une ville (/emplois/kinshasa) : la liste est déjà limitée à cette ville, le filtre « ville » disparaît.
 export type CityPlace = { name: string; slug: string; others: Array<{ name: string; slug: string; count: number }> };
 
-export default function CategoryList({ category, initialItems, place }: { category: string; initialItems?: Announcement[]; place?: CityPlace }) {
+// Page d'un type de contrat (/offres/stages) : la liste est déjà limitée à ce contrat, le filtre « contrat » disparaît.
+export type ContractTopic = {
+  label: string;
+  heading: string;
+  intro: string;
+  others: Array<{ label: string; slug: string; count: number }>;
+};
+
+export default function CategoryList({
+  category,
+  initialItems,
+  place,
+  topic,
+}: {
+  category: string;
+  initialItems?: Announcement[];
+  place?: CityPlace;
+  topic?: ContractTopic;
+}) {
   const config = CATEGORIES[category];
   // Les annonces s'affichent en grille de cartes avec image ; offres et appels d'offres en liste.
   const trainings = category === "trainings";
@@ -89,10 +107,19 @@ export default function CategoryList({ category, initialItems, place }: { catego
   // depuis le navigateur que si cette liste manque : chaque visite ne réveille donc plus la base de données.
   const [items, setItems] = useState<Announcement[] | null>(initialItems ?? null);
   // Filtres lancés depuis la page d'accueil : /offres?q=comptable&ville=Kinshasa&contrat=CDI
-  const params = useSearchParams();
-  const [search, setSearch] = useState(params.get("q") ?? "");
-  const [contracts, setContracts] = useState<string[]>(params.get("contrat") ? [params.get("contrat")!] : []);
-  const [city, setCity] = useState(params.get("ville") ?? "");
+  // Lus après le chargement (et non avec useSearchParams) : le serveur peut ainsi préparer la page complète
+  // (titre, liste des offres) dans le HTML, que Google lit directement.
+  const [search, setSearch] = useState("");
+  const [contracts, setContracts] = useState<string[]>([]);
+  const [city, setCity] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    /* eslint-disable react-hooks/set-state-in-effect -- filtres de l'adresse, appliqués une fois au chargement */
+    if (params.get("q")) setSearch(params.get("q")!);
+    if (params.get("contrat")) setContracts([params.get("contrat")!]);
+    if (params.get("ville")) setCity(params.get("ville")!);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
   const [period, setPeriod] = useState<(typeof PERIODS)[number]["value"]>("all");
   const [price, setPrice] = useState<"" | "free" | "paid">("");
   // Les formations : date limite d'inscription la plus proche d'abord.
@@ -118,6 +145,8 @@ export default function CategoryList({ category, initialItems, place }: { catego
   const priceCounts = useMemo(() => countBy(all, priceOf), [all]);
   const contractCounts = useMemo(() => countBy(all, (item) => item.contract_type || ""), [all]);
   const cityCounts = useMemo(() => countBy(all, cityOf), [all]);
+  // Liens vers les pages /offres/cdi, /offres/stages… (offres ouvertes seulement), en bas de la liste des offres.
+  const contractLinks = useMemo(() => contractsWithJobs(all), [all]);
 
   const needle = search.trim().toLowerCase();
   const maxDays = PERIODS.find((entry) => entry.value === period)!.days;
@@ -162,19 +191,21 @@ export default function CategoryList({ category, initialItems, place }: { catego
         <div className="pub-container">
           <nav className="pub-breadcrumb pub-breadcrumb-light" aria-label="Fil d’Ariane">
             <Link href="/">Accueil</Link> <span aria-hidden="true">/</span>{" "}
-            {place ? (
+            {place || topic ? (
               <>
-                <Link href="/offres">{config.title}</Link> <span aria-hidden="true">/</span> <span>{place.name}</span>
+                <Link href="/offres">{config.title}</Link> <span aria-hidden="true">/</span> <span>{place ? place.name : topic!.label}</span>
               </>
             ) : (
               <span>{config.title}</span>
             )}
           </nav>
-          <h1>{place ? `${config.title} à ${place.name}` : config.title}</h1>
+          <h1>{place ? `${config.title} à ${place.name}` : topic ? topic.heading : config.title}</h1>
           <p>
             {place
               ? `Les postes ouverts à ${place.name} dans les entreprises, ONG et institutions, mis à jour chaque jour.`
-              : config.intro}
+              : topic
+                ? topic.intro
+                : config.intro}
           </p>
           <form className="pub-list-search" role="search" onSubmit={(event) => event.preventDefault()}>
             <label>
@@ -230,7 +261,7 @@ export default function CategoryList({ category, initialItems, place }: { catego
             )}
           </div>
 
-          {(!isGrid || (trainings && contractCounts.length > 1)) && contractCounts.length > 0 && (
+          {!topic && (!isGrid || (trainings && contractCounts.length > 1)) && contractCounts.length > 0 && (
             <fieldset>
               <legend>{trainings ? "Type" : "Type de contrat"}</legend>
               {contractCounts.map(([value, count]) => (
@@ -395,6 +426,34 @@ export default function CategoryList({ category, initialItems, place }: { catego
                 </div>
               )}
             </>
+          )}
+          {category === "jobs" && !place && !topic && contractLinks.length > 0 && (
+            <nav className="pub-city-others" aria-label="Offres par type de contrat">
+              <h2>Offres par type de contrat</h2>
+              <ul>
+                {contractLinks.map((link) => (
+                  <li key={link.slug}>
+                    <Link href={contractHref(link.slug)}>
+                      {link.label} <em>{link.count}</em>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          {topic && topic.others.length > 0 && (
+            <nav className="pub-city-others" aria-label="Autres types de contrat">
+              <h2>Autres types de contrat</h2>
+              <ul>
+                {topic.others.map((other) => (
+                  <li key={other.slug}>
+                    <Link href={contractHref(other.slug)}>
+                      {other.label} <em>{other.count}</em>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           )}
           {place && place.others.length > 0 && (
             <nav className="pub-city-others" aria-label="Offres d’emploi dans d’autres villes">

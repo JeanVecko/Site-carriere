@@ -4,6 +4,7 @@ import { fetchAnnouncements, fetchArticles, fetchCompanies, SITE_URL } from "./l
 import { articleHref } from "./lib/articles";
 import { companyHref } from "./lib/api";
 import { cityHref, citiesWithJobs } from "./lib/cities";
+import { contractHref, contractsWithJobs } from "./lib/contracts";
 
 export const revalidate = 3600;
 
@@ -15,6 +16,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const all = await fetchAnnouncements();
   // Pages des villes qui ont des offres ouvertes (Offres d’emploi à Kinshasa…).
   const cities = citiesWithJobs(all).map((city) => ({ url: `${SITE_URL}${cityHref(city.slug)}`, changeFrequency: "daily" as const }));
+  // Pages des types de contrat qui ont des offres ouvertes (Offres de stage en RDC…).
+  const contracts = contractsWithJobs(all).map((page) => ({ url: `${SITE_URL}${contractHref(page.slug)}`, changeFrequency: "daily" as const }));
   const offers = all
     .filter((item) => !isExpired(item))
     .map((item) => ({
@@ -29,5 +32,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: new Date(article.updated_at),
     changeFrequency: "monthly" as const,
   }));
-  return [...pages, ...articles, ...cities, ...companies, ...offers];
+  return [...pages, ...articles, ...cities, ...contracts, ...companies, ...offers];
 }

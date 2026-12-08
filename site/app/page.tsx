@@ -9,10 +9,23 @@ import SplashScreen from "./components/SplashScreen";
 import { CONTRACT_TYPES, isExpired, isTraining } from "./lib/api";
 import AnnouncementTile from "./components/AnnouncementTile";
 import ArticleCard from "./components/ArticleCard";
-import { fetchAnnouncements, fetchArticles } from "./lib/server";
+import type { Metadata } from "next";
+import { fetchAnnouncements, fetchArticles, SITE_URL } from "./lib/server";
 import { cityHref, citiesWithJobs } from "./lib/cities";
 
 export const revalidate = 43200;
+
+// Titre et description vus dans Google : les mots que les gens tapent (« offre d'emploi RDC », « recrutement
+// Kinshasa »…), pas seulement le nom du site.
+const HOME_TITLE = "Offres d’emploi en RDC — Kinshasa, Lubumbashi, Goma | Carrières RDC";
+const HOME_DESCRIPTION =
+  "Offres d’emploi et recrutements en RDC publiés chaque jour : CDI, CDD, stages et consultances à Kinshasa, Lubumbashi, Goma et partout au Congo. Postulez gratuitement.";
+export const metadata: Metadata = {
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
+  alternates: { canonical: SITE_URL },
+  openGraph: { title: HOME_TITLE, description: HOME_DESCRIPTION, url: SITE_URL, siteName: "Carrières RDC", locale: "fr_CD", type: "website" },
+};
 
 function cityOf(location?: string) {
   const city = (location || "").split(/[·,(/-]/)[0].trim();
