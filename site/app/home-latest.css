@@ -19,7 +19,7 @@
 
 /* Grille */
 .hl-grid { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
-.hl-card-host { position: relative; }
+.hl-card-host { min-width: 0; position: relative; }
 .hl-card { background: #fff; border: 1px solid var(--pub-border); border-radius: 14px; color: inherit; display: flex; flex-direction: column; gap: 14px; height: 100%; overflow: hidden; padding: 20px 20px 16px; position: relative; text-decoration: none; transition: border-color .18s, box-shadow .18s, transform .18s; }
 .hl-card::before { background: linear-gradient(90deg, var(--pub-navy) 0 62%, var(--pub-gold) 62% 100%); content: ""; height: 3px; left: 0; opacity: 0; position: absolute; right: 0; top: 0; transition: opacity .18s; }
 .hl-card:hover { border-color: #c9d5e8; box-shadow: 0 16px 34px rgba(9, 45, 99, .10); transform: translateY(-2px); }
@@ -78,7 +78,7 @@ html[data-theme="dark"] .hl-card:hover .hl-go { background: var(--pub-gold-2); c
 @media (max-width: 720px) {
   .hl { padding-top: 38px; }
   .hl-head { align-items: flex-start; flex-direction: column; gap: 16px; margin-bottom: 20px; }
-  .hl-grid { gap: 12px; grid-template-columns: 1fr; }
+  .hl-grid { gap: 12px; grid-template-columns: minmax(0, 1fr); }
   .hl-card { padding: 16px 16px 14px; }
   .hl-title { font-size: 16px; min-height: 0; }
   .hl-card-host > .pub-save { right: 12px; top: 19px; }
