@@ -6,7 +6,7 @@ import { Bell, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { Announcement, apiRequest, decodeEntities, isExpired, isTraining } from "../lib/api";
 import OfferRow from "./OfferRow";
 import AnnouncementTile from "./AnnouncementTile";
-import { cityHref } from "../lib/cities";
+import { cityHref, cityLabel } from "../lib/cities";
 import { contractHref, contractsWithJobs } from "../lib/contracts";
 
 const CATEGORIES: Record<string, { value: string; title: string; intro: string; noun: string; plural: string }> = {
@@ -62,11 +62,8 @@ function priceOf(item: Announcement): "" | "free" | "paid" {
   return /gratuit|free|offert|sans frais/.test(text) ? "free" : "paid";
 }
 
-// Ville = première partie de la localisation (« Kinshasa · Gombe » → « Kinshasa »).
-function cityOf(item: Announcement): string {
-  const city = decodeEntities(item.location).split(/[·,(/-]/)[0].trim();
-  return city ? city.charAt(0).toUpperCase() + city.slice(1) : "";
-}
+// Ville de l'offre, écrite de la même façon pour toutes (« KINSHASA », « Kinshasa, CD » → « Kinshasa »).
+const cityOf = (item: Announcement): string => cityLabel(item.location);
 
 function countBy(items: Announcement[], key: (item: Announcement) => string): Array<[string, number]> {
   const counts = new Map<string, number>();

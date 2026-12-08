@@ -11,7 +11,7 @@ import AnnouncementTile from "./components/AnnouncementTile";
 import ArticleCard from "./components/ArticleCard";
 import type { Metadata } from "next";
 import { fetchAnnouncements, fetchArticles, SITE_URL } from "./lib/server";
-import { cityHref, citiesWithJobs } from "./lib/cities";
+import { cityHref, cityLabel, citiesWithJobs } from "./lib/cities";
 
 export const revalidate = 43200;
 
@@ -27,10 +27,6 @@ export const metadata: Metadata = {
   openGraph: { title: HOME_TITLE, description: HOME_DESCRIPTION, url: SITE_URL, siteName: "Carrières RDC", locale: "fr_CD", type: "website" },
 };
 
-function cityOf(location?: string) {
-  const city = (location || "").split(/[·,(/-]/)[0].trim();
-  return city ? city.charAt(0).toUpperCase() + city.slice(1) : "";
-}
 
 export default async function Home() {
   const [all, articles] = await Promise.all([fetchAnnouncements(), fetchArticles(3)]);
@@ -45,7 +41,7 @@ export default async function Home() {
     .slice(0, 3);
   const cityCounts = new Map<string, number>();
   for (const item of jobs) {
-    const city = cityOf(item.location);
+    const city = cityLabel(item.location);
     if (city) cityCounts.set(city, (cityCounts.get(city) || 0) + 1);
   }
   // Villes qui ont des offres ouvertes : liens vers leurs pages (/emplois/kinshasa…).

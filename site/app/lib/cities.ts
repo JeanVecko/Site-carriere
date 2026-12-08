@@ -1,6 +1,6 @@
 // Villes de la RDC reconnues dans le champ « Localisation » des offres, pour les pages /emplois/[ville].
 // Une offre peut viser plusieurs villes (« Kinshasa, Matadi et Lubumbashi ») : elle apparaît alors sur chacune.
-import { type Announcement, isExpired } from "./api";
+import { type Announcement, decodeEntities, isExpired } from "./api";
 
 type City = { name: string; slug: string; aliases?: string[] };
 
@@ -59,6 +59,19 @@ export function citiesOf(item: Pick<Announcement, "location">): City[] {
 
 export function cityBySlug(slug: string): City | undefined {
   return DRC_CITIES.find((city) => city.slug === slug);
+}
+
+/**
+ * Nom de ville propre pour les listes « Où ? » et les filtres : « KINSHASA » et « Kinshasa, CD » donnent « Kinshasa »,
+ * « NORD-KIVU » donne « Nord-Kivu ». Une localisation qui ne nomme que le pays (« RD Congo ») ne donne rien.
+ */
+export function cityLabel(location?: string | null): string {
+  const text = decodeEntities(location || "");
+  const known = citiesOf({ location: text })[0];
+  if (known) return known.name;
+  const first = text.split(/[·,(/]| - | et /)[0].trim();
+  if (!first || /^(rd ?c(ongo)?|rdc|congo|cd)$/i.test(first)) return "";
+  return first.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, lead: string, letter: string) => lead + letter.toUpperCase());
 }
 
 /** Offres d'emploi encore ouvertes d'une ville. */
