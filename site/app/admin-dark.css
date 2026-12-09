@@ -416,3 +416,5 @@ html[data-theme="dark"] .adm-profile-logo {
 
 html[data-theme="dark"] .adm-alert-status.is-active { background: rgba(34, 160, 84, .18); color: #7ddc9f !important; }
 html[data-theme="dark"] .adm-alert-status.is-pending { background: rgba(217, 164, 0, .18); color: #f0c94a !important; }
+html[data-theme="dark"] .adm-alert-sent { color: #7ddc9f !important; }
+html[data-theme="dark"] .adm-alert-fail { color: #ff8a80 !important; }

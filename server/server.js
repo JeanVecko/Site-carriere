@@ -2463,19 +2463,27 @@ app.post('/api/alerts', async (request, response) => {
        confirmed_at = NULL, created_at = NOW()`,
     [email, category, city, contractType, keywords, token]
   );
-  const link = `${frontendUrl}/alertes/confirmer?token=${token}`;
   try {
-    await sendTransactionalEmail({
-      to: email,
-      subject: 'Confirmez votre alerte emploi – Carrières RDC',
-      text: `Bonjour,\n\nVous avez demandé à recevoir les nouvelles publications de Carrières RDC correspondant à :\n${alertSummary({ category, city, contract_type: contractType, keywords })}\n\nConfirmez votre adresse en ouvrant ce lien :\n${link}\n\nVous recevrez au plus un e-mail par jour, et vous pourrez vous désabonner en un clic.\nSi vous n’êtes pas à l’origine de cette demande, ignorez simplement cet e-mail.\n\n—\nL’équipe Carrières RDC\n${frontendUrl}`,
-    });
+    await sendAlertConfirmation({ email, category, city, contract_type: contractType, keywords, token });
   } catch (error) {
     console.error('Confirmation d’alerte non envoyée :', error.message);
     return response.status(502).json({ error: 'L’e-mail de confirmation n’a pas pu être envoyé. Réessayez dans quelques minutes.' });
   }
   response.json({ ok: true });
 });
+
+// E-mail de confirmation d’une alerte (inscription, ou rappel envoyé depuis l’administration). Le lien n’expire pas.
+function sendAlertConfirmation(alert, reminder = false) {
+  const link = `${frontendUrl}/alertes/confirmer?token=${alert.token}`;
+  const intro = reminder
+    ? 'Vous vous êtes inscrit(e) aux alertes de Carrières RDC, mais votre adresse n’est pas encore confirmée. Tant qu’elle ne l’est pas, vous ne recevez aucune offre.\n\nVotre alerte :'
+    : 'Vous avez demandé à recevoir les nouvelles publications de Carrières RDC correspondant à :';
+  return sendTransactionalEmail({
+    to: alert.email,
+    subject: `${reminder ? 'Rappel : confirmez' : 'Confirmez'} votre alerte emploi – Carrières RDC`,
+    text: `Bonjour,\n\n${intro}\n${alertSummary(alert)}\n\nConfirmez votre adresse en ouvrant ce lien :\n${link}\n\nVous recevrez au plus un e-mail par jour, et vous pourrez vous désabonner en un clic.\nSi vous n’êtes pas à l’origine de cette demande, ignorez simplement cet e-mail.\n\n—\nL’équipe Carrières RDC\n${frontendUrl}`,
+  });
+}
 
 app.post('/api/alerts/confirm', async (request, response) => {
   const token = clean(request.body.token);
@@ -2586,7 +2594,26 @@ app.get('/api/alerts/subscribers', requireAdmin, async (_request, response) => {
   response.json(result.rows);
 });
 
-app.delete('/api/messages/:id', requireAdmin,async (request, response) => {
+// Rappel de confirmation à un abonné en attente (administrateur), au plus une fois toutes les 10 minutes par adresse.
+const alertResendTimes = new Map();
+app.post('/api/alerts/subscribers/:id/resend', requireAdmin, async (request, response) => {
+  const alert = (await pool.query('SELECT * FROM alert_subscriptions WHERE id = $1', [request.params.id])).rows[0];
+  if (!alert) return response.status(404).json({ error: 'Abonné introuvable.' });
+  if (alert.confirmed_at) return response.status(409).json({ error: 'Cette adresse est déjà confirmée.' });
+  if (Date.now() - (alertResendTimes.get(alert.id) || 0) < 600_000) {
+    return response.status(429).json({ error: 'Confirmation déjà renvoyée à cette adresse il y a moins de 10 minutes.' });
+  }
+  try {
+    await sendAlertConfirmation(alert, true);
+  } catch (error) {
+    console.error('Rappel de confirmation non envoyé :', error.message);
+    return response.status(502).json({ error: 'L’e-mail n’a pas pu être envoyé. Réessayez dans quelques minutes.' });
+  }
+  alertResendTimes.set(alert.id, Date.now());
+  response.json({ ok: true, email: alert.email });
+});
+
+app.delete('/api/messages/:id', requireAdmin, async (request, response) => {
   await pool.query('DELETE FROM messages WHERE id = $1', [request.params.id]);
   response.status(204).end();
 });

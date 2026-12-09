@@ -1815,6 +1815,18 @@ function AlertSubscribers() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "pending">("all");
+  const [resend, setResend] = useState<Record<number, { status: "pending" | "ok" | "error"; text: string }>>({});
+
+  async function resendConfirmation(row: AlertSubscriber) {
+    if (!(await confirmDialog({ tone: "info", title: "Renvoyer la confirmation ?", message: `Un e-mail de rappel avec le lien de confirmation sera envoyé à ${row.email}.`, confirmLabel: "Renvoyer" }))) return;
+    setResend((current) => ({ ...current, [row.id]: { status: "pending", text: "" } }));
+    try {
+      await apiRequest(`/alerts/subscribers/${row.id}/resend`, { method: "POST", headers: adminHeaders() });
+      setResend((current) => ({ ...current, [row.id]: { status: "ok", text: "Rappel envoyé" } }));
+    } catch (reason) {
+      setResend((current) => ({ ...current, [row.id]: { status: "error", text: reason instanceof Error ? reason.message : "Envoi impossible." } }));
+    }
+  }
 
   useEffect(() => {
     apiRequest<AlertSubscriber[]>("/alerts/subscribers", { headers: adminHeaders() })
@@ -1861,6 +1873,7 @@ function AlertSubscribers() {
                 <th>Statut</th>
                 <th>Inscription</th>
                 <th>Dernier e-mail</th>
+                <th className="adm-actions-col">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -1875,6 +1888,20 @@ function AlertSubscribers() {
                     </td>
                     <td>{shortDate(row.confirmed_at || row.created_at)}</td>
                     <td>{shortDate(row.last_sent_at)}</td>
+                    <td className="adm-alert-action">
+                      {row.confirmed_at ? (
+                        <span>—</span>
+                      ) : resend[row.id]?.status === "ok" ? (
+                        <span className="adm-alert-sent"><CircleCheck size={14} /> {resend[row.id].text}</span>
+                      ) : (
+                        <>
+                          <button type="button" className="adm-btn adm-btn-ghost" onClick={() => void resendConfirmation(row)} disabled={resend[row.id]?.status === "pending"}>
+                            <MailCheck size={15} /> {resend[row.id]?.status === "pending" ? "Envoi…" : "Renvoyer la confirmation"}
+                          </button>
+                          {resend[row.id]?.status === "error" && <small className="adm-alert-fail">{resend[row.id].text}</small>}
+                        </>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
