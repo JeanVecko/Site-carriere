@@ -418,3 +418,9 @@ html[data-theme="dark"] .adm-alert-status.is-active { background: rgba(34, 160, 
 html[data-theme="dark"] .adm-alert-status.is-pending { background: rgba(217, 164, 0, .18); color: #f0c94a !important; }
 html[data-theme="dark"] .adm-alert-sent { color: #7ddc9f !important; }
 html[data-theme="dark"] .adm-alert-fail { color: #ff8a80 !important; }
+html[data-theme="dark"] .adm-survey-bar-track { background: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .adm-survey-bar-track span { background: linear-gradient(90deg, #d9a400, #f0b90b); }
+html[data-theme="dark"] .adm-survey-others { background: rgba(255, 255, 255, .04); }
+html[data-theme="dark"] .adm-sv-field input, html[data-theme="dark"] .adm-sv-field select, html[data-theme="dark"] .adm-sv-field textarea, html[data-theme="dark"] .adm-sv-checks input[type="number"] { border-color: rgba(255, 255, 255, .14); }
+html[data-theme="dark"] .adm-alert-warning { background: rgba(217, 164, 0, .12); border-color: rgba(217, 164, 0, .3); color: #f0c94a; }
+html[data-theme="dark"] .adm-sv-savebar { box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }

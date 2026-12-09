@@ -37,6 +37,7 @@ import {
   BookOpenText,
   Handshake,
   CalendarDays,
+  GraduationCap,
 } from "lucide-react";
 import AdminPublicStats from "./AdminPublicStats";
 import {
@@ -57,6 +58,7 @@ import {
 } from "../lib/api";
 import { CategorySplitChart, PublicationsChart, TopViewsChart } from "./AdminCharts";
 import AdminRecruiters from "./AdminRecruiters";
+import AdminSurvey from "./AdminSurvey";
 import AdminSubmissions from "./AdminSubmissions";
 import AdminShareKit from "./AdminShareKit";
 import AdminGreetings from "./AdminGreetings";
@@ -71,7 +73,7 @@ import DescriptionEditor from "./DescriptionEditor";
 const TOKEN_KEY = "carrieres-admin-token";
 const AUTH_EVENT = "carrieres-admin-auth";
 
-type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "social" | "messages";
+type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "social" | "survey" | "messages";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
@@ -84,6 +86,7 @@ const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard
   { id: "articles", label: "Conseils", icon: BookOpenText },
   { id: "greetings", label: "Souhaits", icon: PartyPopper },
   { id: "social", label: "Publications", icon: CalendarDays },
+  { id: "survey", label: "Formations", icon: GraduationCap },
   { id: "messages", label: "Messages", icon: Inbox },
 ];
 
@@ -101,6 +104,7 @@ const SECTION_HASHES: Record<Section, string> = {
   articles: "conseils",
   greetings: "souhaits",
   social: "publications",
+  survey: "formations",
   messages: "messages",
 };
 const SCROLL_KEY = "carrieres-admin-scroll";
@@ -701,6 +705,7 @@ function Dashboard() {
         )}
         {section === "partners" && <AdminPartners organizations={recruiters.map((item) => ({ id: item.id, name: item.name }))} setToast={setToast} />}
         {section === "articles" && <AdminArticles setToast={setToast} />}
+        {section === "survey" && <AdminSurvey setToast={setToast} />}
         {section === "social" && (
           <AdminSocial
             announcements={announcements}

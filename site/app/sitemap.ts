@@ -9,7 +9,7 @@ import { contractHref, contractsWithJobs } from "./lib/contracts";
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages = ["", "/offres", "/emplois", "/entreprises", "/conseils", "/annonces", "/formations", "/appels-offres", "/a-propos", "/recruteurs", "/alertes", "/mentions-legales"].map((path) => ({
+  const pages = ["", "/offres", "/emplois", "/entreprises", "/conseils", "/annonces", "/formations", "/appels-offres", "/a-propos", "/recruteurs", "/alertes", "/sondage-formations", "/mentions-legales"].map((path) => ({
     url: `${SITE_URL}${path}`,
     changeFrequency: "daily" as const,
   }));

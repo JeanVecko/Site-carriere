@@ -125,6 +125,18 @@ async function migrateDatabase() {
       message TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS survey_definitions (
+      id TEXT PRIMARY KEY,
+      definition JSONB NOT NULL,
+      is_open BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS survey_responses (
+      id BIGSERIAL PRIMARY KEY,
+      survey TEXT NOT NULL,
+      answers JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS applications (
       id BIGSERIAL PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2369,6 +2381,117 @@ app.post('/api/messages', async (request, response) => {
     text: `Nouveau message reçu via le formulaire de contact du site.\n\nDe : ${name} <${email}>\nSujet : ${subject}\n\n${message}\n\n—\nRépondez directement à cet e-mail pour écrire à ${name}.\nTous les messages : ${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/admin`,
   }).catch((error) => console.error('Alerte e-mail non envoyée :', error.message));
 });
+
+// ============ SONDAGES (ex. besoins en formation de la communauté) ============
+// Questions par défaut sur le site (site/app/lib/survey-formations.ts) ; l'administrateur peut les modifier :
+// la version enregistrée ici remplace alors celle par défaut. Réponses : contrôle générique (identifiants courts,
+// textes et listes de taille limitée). Anti-abus : champ piège, robots ignorés, 3 réponses par heure et par adresse IP.
+const SURVEYS = new Set(['formations-2026']);
+const recentSurveyAnswers = new Map();
+
+// Nettoie la définition envoyée par l'éditeur de l'administration (null si elle est inutilisable).
+function cleanSurveyDefinition(input) {
+  if (!input || typeof input !== 'object') return null;
+  const text = (value, max) => clean(value).slice(0, max);
+  const seen = new Set();
+  const questions = (Array.isArray(input.questions) ? input.questions : []).slice(0, 40).map((question) => {
+    const type = ['single', 'multi', 'text'].includes(question?.type) ? question.type : 'single';
+    const id = text(question?.id, 40).toLowerCase();
+    if (!/^[a-z0-9_]{1,40}$/.test(id) || seen.has(id)) return null;
+    seen.add(id);
+    const label = text(question?.label, 300);
+    if (!label) return null;
+    const options = type === 'text' ? [] : [...new Set((Array.isArray(question.options) ? question.options : []).map((option) => text(option, 160)).filter(Boolean))].slice(0, 25);
+    if (type !== 'text' && options.length < 2) return null;
+    const max = type === 'multi' && Number.isInteger(question.max) && question.max > 0 ? Math.min(question.max, 25) : undefined;
+    return {
+      id, part: text(question.part, 80) || 'Questions', label, type,
+      ...(options.length ? { options } : {}),
+      ...(max ? { max } : {}),
+      ...(type !== 'text' && question.other ? { other: true } : {}),
+      ...(question.required ? { required: true } : {}),
+      ...(text(question.placeholder, 120) ? { placeholder: text(question.placeholder, 120) } : {}),
+      ...(text(question.hint, 200) ? { hint: text(question.hint, 200) } : {}),
+    };
+  }).filter(Boolean);
+  if (!questions.length) return null;
+  return { title: text(input.title, 160) || 'Sondage', intro: text(input.intro, 1200), questions };
+}
+
+// Sondage tel que le voit le public : version de l'administrateur, ou { custom: false } pour garder les questions par défaut.
+app.get('/api/surveys/:survey', safe(async (request, response) => {
+  if (!SURVEYS.has(request.params.survey)) return response.status(404).json({ error: 'Sondage introuvable.' });
+  const row = (await pool.query('SELECT definition, is_open, updated_at FROM survey_definitions WHERE id = $1', [request.params.survey])).rows[0];
+  response.set('Cache-Control', 'no-store');
+  response.json(row ? { custom: true, open: row.is_open, updated_at: row.updated_at, ...row.definition } : { custom: false, open: true });
+}));
+
+// Enregistrement depuis l'éditeur : définition complète (definition) et/ou ouverture (open). reset: true revient aux questions par défaut.
+app.put('/api/admin/surveys/:survey', requireAdmin, safe(async (request, response) => {
+  const survey = request.params.survey;
+  if (!SURVEYS.has(survey)) return response.status(404).json({ error: 'Sondage introuvable.' });
+  if (request.body?.reset) {
+    await pool.query('DELETE FROM survey_definitions WHERE id = $1', [survey]);
+    return response.json({ custom: false, open: true });
+  }
+  const current = (await pool.query('SELECT definition, is_open FROM survey_definitions WHERE id = $1', [survey])).rows[0];
+  const definition = request.body?.definition !== undefined ? cleanSurveyDefinition(request.body.definition) : current?.definition || cleanSurveyDefinition(request.body?.fallback);
+  if (!definition) return response.status(400).json({ error: 'Chaque question doit avoir un intitulé, et au moins deux choix si ce n’est pas une réponse libre.' });
+  const open = typeof request.body?.open === 'boolean' ? request.body.open : current ? current.is_open : true;
+  const row = (await pool.query(
+    `INSERT INTO survey_definitions (id, definition, is_open, updated_at) VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (id) DO UPDATE SET definition = $2, is_open = $3, updated_at = NOW() RETURNING definition, is_open, updated_at`,
+    [survey, JSON.stringify(definition), open]
+  )).rows[0];
+  response.json({ custom: true, open: row.is_open, updated_at: row.updated_at, ...row.definition });
+}));
+
+app.post('/api/surveys/:survey', safe(async (request, response) => {
+  const survey = request.params.survey;
+  if (!SURVEYS.has(survey)) return response.status(404).json({ error: 'Sondage introuvable.' });
+  const state = (await pool.query('SELECT is_open FROM survey_definitions WHERE id = $1', [survey])).rows[0];
+  if (state && !state.is_open) return response.status(403).json({ error: 'Ce sondage est terminé. Merci de votre intérêt !' });
+  // Filtre plus étroit que BOT_PATTERN : le sondage est partagé sur WhatsApp et Facebook, dont les navigateurs intégrés ne doivent pas être écartés.
+  if (/bot|crawl|spider|slurp|facebookexternalhit|curl|wget|python|headless/i.test(request.get('user-agent') || '') || clean(request.body?.website)) {
+    return response.status(204).end();
+  }
+  const raw = request.body?.answers;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return response.status(400).json({ error: 'Réponses manquantes.' });
+  const answers = {};
+  for (const [key, value] of Object.entries(raw).slice(0, 40)) {
+    if (!/^[a-z0-9_]{1,40}$/.test(key)) continue;
+    if (Array.isArray(value)) {
+      const items = value.map((item) => clean(item).slice(0, 160)).filter(Boolean).slice(0, 15);
+      if (items.length) answers[key] = items;
+    } else {
+      const text = clean(value).slice(0, 300);
+      if (text) answers[key] = text;
+    }
+  }
+  if (Object.keys(answers).length < 3) return response.status(400).json({ error: 'Répondez au moins aux premières questions.' });
+  const ip = String(request.get('x-forwarded-for') || request.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const times = (recentSurveyAnswers.get(ip) || []).filter((time) => now - time < 3600_000);
+  if (times.length >= 3) return response.status(429).json({ error: 'Vous avez déjà répondu plusieurs fois. Merci !' });
+  times.push(now);
+  recentSurveyAnswers.set(ip, times);
+  if (recentSurveyAnswers.size > 20000) recentSurveyAnswers.clear();
+  await pool.query('INSERT INTO survey_responses (survey, answers) VALUES ($1, $2)', [survey, JSON.stringify(answers)]);
+  response.status(201).json({ ok: true });
+}));
+
+app.get('/api/admin/surveys/:survey', requireAdmin, safe(async (request, response) => {
+  const result = await pool.query(
+    'SELECT id, answers, created_at FROM survey_responses WHERE survey = $1 ORDER BY created_at DESC LIMIT 20000',
+    [request.params.survey]
+  );
+  response.json(result.rows);
+}));
+
+app.delete('/api/admin/surveys/:survey/:id', requireAdmin, safe(async (request, response) => {
+  await pool.query('DELETE FROM survey_responses WHERE survey = $1 AND id = $2', [request.params.survey, request.params.id]);
+  response.status(204).end();
+}));
 
 // Test de l'alerte e-mail depuis le panneau admin : renvoie la cause exacte en cas d'échec.
 app.post('/api/admin/test-email', requireAdmin, async (_request, response) => {

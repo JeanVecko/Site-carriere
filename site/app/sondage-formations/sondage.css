@@ -1,0 +1,58 @@
+/* Sondage « Formations Carrières RDC » (page /sondage-formations) */
+.pub-survey-wrap { margin-bottom: 56px; margin-top: 28px; max-width: 860px; }
+.pub-survey { display: flex; flex-direction: column; gap: 22px; }
+.pub-survey-trap { height: 1px; left: -9999px; opacity: 0; position: absolute; width: 1px; }
+.pub-survey-note { background: var(--pub-gold-soft); border-radius: 10px; color: var(--pub-text); font-size: 14px; margin: 0; padding: 12px 14px; }
+.pub-survey-part { border: 0; display: flex; flex-direction: column; gap: 18px; margin: 0; min-width: 0; padding: 0; }
+.pub-survey-part legend { border-bottom: 2px solid var(--pub-border); color: var(--pub-navy); font-size: 19px; font-weight: 800; margin-bottom: 4px; padding: 0 0 10px; width: 100%; }
+.pub-survey-part legend span { background: var(--pub-navy); border-radius: 999px; color: #fff; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em; margin-right: 8px; padding: 3px 10px; text-transform: uppercase; vertical-align: 2px; }
+.pub-survey-q { border-left: 3px solid transparent; display: flex; flex-direction: column; gap: 10px; padding-left: 12px; transition: border-color .2s; }
+.pub-survey-q.is-missing { border-left-color: var(--pub-danger, #c0392b); }
+.pub-survey-label { color: var(--pub-text); font-size: 16px; font-weight: 600; line-height: 1.45; margin: 0; }
+.pub-survey-label b { color: var(--pub-gold); margin-right: 2px; }
+.pub-survey-req { color: var(--pub-danger, #c0392b); }
+.pub-survey-hint { color: var(--pub-muted); font-size: 13px; margin: -4px 0 0; }
+.pub-survey-options { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pub-survey-option { align-items: flex-start; background: var(--pub-card); border: 1px solid var(--pub-border); border-radius: 10px; color: var(--pub-text); cursor: pointer; display: flex; font-size: 14.5px; gap: 10px; line-height: 1.4; min-height: 46px; padding: 11px 12px; transition: border-color .15s, background .15s; }
+.pub-survey-option:hover { border-color: var(--pub-navy-2); }
+.pub-survey-option input { accent-color: var(--pub-navy); flex-shrink: 0; height: 18px; margin: 1px 0 0; width: 18px; }
+.pub-survey-option.is-checked { background: var(--pub-gold-soft); border-color: var(--pub-gold); }
+.pub-survey-option.is-disabled { cursor: not-allowed; opacity: .5; }
+.pub-survey-input { background: var(--pub-card); border: 1px solid var(--pub-border); border-radius: 10px; color: var(--pub-text); font: inherit; font-size: 15px; min-height: 46px; padding: 0 12px; width: 100%; }
+.pub-survey-input:focus { border-color: var(--pub-navy-2); box-shadow: 0 0 0 3px rgba(15, 61, 128, .12); outline: none; }
+.pub-survey-other { grid-column: 1 / -1; }
+.pub-survey-actions { align-items: center; border-top: 1px solid var(--pub-border); display: flex; flex-wrap: wrap; gap: 10px 16px; padding-top: 18px; }
+.pub-survey-actions small { color: var(--pub-muted); font-size: 13px; }
+.pub-survey-done { align-items: center; display: flex; flex-direction: column; gap: 12px; padding: 18px 0; text-align: center; }
+.pub-survey-done > svg { color: var(--pub-success, #17733a); }
+.pub-survey-done h2 { color: var(--pub-navy); font-size: 24px; margin: 0; }
+.pub-survey-done p { color: var(--pub-muted); font-size: 16px; line-height: 1.6; margin: 0; max-width: 560px; }
+.pub-survey-done-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px; }
+@media (max-width: 640px) {
+  .pub-survey-wrap { margin-top: 18px; }
+  .pub-survey-options { grid-template-columns: minmax(0, 1fr); }
+  .pub-survey-part legend { font-size: 17px; }
+  .pub-survey-actions .pub-btn { width: 100%; }
+}
+html[data-theme="dark"] .pub-survey-part legend, html[data-theme="dark"] .pub-survey-done h2 { color: #e7edf7; }
+html[data-theme="dark"] .pub-survey-option.is-checked { background: rgba(217, 164, 0, .14); }
+html[data-theme="dark"] .pub-survey-note { background: rgba(217, 164, 0, .14); }
+
+/* Encart du sondage en haut de la page Formations */
+.pub-survey-loading { color: var(--pub-muted); margin: 0; }
+.pub-survey-teaser { background: var(--pub-card); border: 1px solid var(--pub-border); border-left: 4px solid var(--pub-gold); border-radius: var(--pub-radius); box-shadow: var(--pub-shadow); margin-bottom: 6px; margin-top: 24px; padding: 20px 22px; }
+.pub-survey-teaser-head { align-items: center; display: flex; flex-wrap: wrap; gap: 14px 18px; }
+.pub-survey-teaser-head > div { flex: 1; min-width: 240px; }
+.pub-survey-teaser-icon { align-items: center; background: var(--pub-gold-soft); border-radius: 14px; color: var(--pub-navy); display: inline-flex; flex-shrink: 0; height: 52px; justify-content: center; width: 52px; }
+.pub-survey-teaser-kicker { color: var(--pub-gold); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.pub-survey-teaser h2 { color: var(--pub-navy); font-size: 19px; margin: 2px 0 4px; }
+.pub-survey-teaser p { color: var(--pub-muted); font-size: 14.5px; line-height: 1.55; margin: 0; }
+.pub-survey-teaser .pub-btn svg { transition: transform .2s; }
+.pub-survey-teaser .pub-btn svg.is-flipped { transform: rotate(180deg); }
+.pub-survey-teaser-form { border-top: 1px solid var(--pub-border); margin-top: 18px; padding-top: 18px; }
+@media (max-width: 640px) {
+  .pub-survey-teaser { padding: 16px; }
+  .pub-survey-teaser-head .pub-btn { width: 100%; }
+}
+html[data-theme="dark"] .pub-survey-teaser h2 { color: #e7edf7; }
+html[data-theme="dark"] .pub-survey-teaser-icon { background: rgba(217, 164, 0, .16); color: #f0c94a; }

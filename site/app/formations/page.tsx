@@ -5,6 +5,7 @@ import { ArrowRight, GraduationCap } from "lucide-react";
 import SiteHeader from "../components/SiteHeader";
 import CategoryList from "../components/CategoryList";
 import SiteFooter from "../components/SiteFooter";
+import SurveySection from "../components/SurveySection";
 import { detailHref, isExpired, isTraining } from "../lib/api";
 import { fetchAnnouncements, SITE_URL } from "../lib/server";
 
@@ -43,7 +44,7 @@ export default async function Page() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\u003c") }} />
       )}
       <Suspense fallback={null}>
-        <CategoryList category="trainings" initialItems={items} />
+        <CategoryList category="trainings" initialItems={items} insert={<SurveySection variant="embed" />} />
       </Suspense>
       <section className="pub-container pub-train-cta" aria-labelledby="train-cta-title">
         <span className="pub-train-cta-icon" aria-hidden="true">

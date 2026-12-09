@@ -90,11 +90,13 @@ export default function CategoryList({
   initialItems,
   place,
   topic,
+  insert,
 }: {
   category: string;
   initialItems?: Announcement[];
   place?: CityPlace;
   topic?: ContractTopic;
+  insert?: React.ReactNode; // encart affiché entre le bandeau et la liste (ex. sondage de la page Formations)
 }) {
   const config = CATEGORIES[category];
   // Les annonces s'affichent en grille de cartes avec image ; offres et appels d'offres en liste.
@@ -306,6 +308,8 @@ export default function CategoryList({
           </ul>
         </div>
       </section>
+
+      {insert}
 
       <div className="pub-container pub-results-layout">
         <aside className={`pub-filters${filtersOpen ? " is-open" : ""}`} aria-label="Filtres">
