@@ -413,3 +413,6 @@ html[data-theme="dark"] .adm-filled-note {
 html[data-theme="dark"] .adm-profile-logo {
     background: #121f38
 }
+
+html[data-theme="dark"] .adm-alert-status.is-active { background: rgba(34, 160, 84, .18); color: #7ddc9f !important; }
+html[data-theme="dark"] .adm-alert-status.is-pending { background: rgba(217, 164, 0, .18); color: #f0c94a !important; }

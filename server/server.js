@@ -2577,7 +2577,16 @@ app.get('/api/alerts/stats', requireAdmin, async (_request, response) => {
   response.json({ ...counts, daily_limit: ALERT_DAILY_LIMIT, running: alertRunInProgress, last_run: lastAlertRun });
 });
 
-app.delete('/api/messages/:id', requireAdmin, async (request, response) => {
+// Liste des abonnés aux alertes (administrateur uniquement). Le jeton de désabonnement n'est jamais renvoyé.
+app.get('/api/alerts/subscribers', requireAdmin, async (_request, response) => {
+  const result = await pool.query(
+    `SELECT id, email, category, city, contract_type, keywords, confirmed_at, last_sent_at, created_at
+     FROM alert_subscriptions ORDER BY confirmed_at IS NULL, created_at DESC LIMIT 5000`
+  );
+  response.json(result.rows);
+});
+
+app.delete('/api/messages/:id', requireAdmin,async (request, response) => {
   await pool.query('DELETE FROM messages WHERE id = $1', [request.params.id]);
   response.status(204).end();
 });

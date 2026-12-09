@@ -1794,6 +1794,101 @@ function EmailAlertTest() {
   );
 }
 
+type AlertSubscriber = {
+  id: number;
+  email: string;
+  category: string;
+  city: string;
+  contract_type: string;
+  keywords: string;
+  confirmed_at: string | null;
+  last_sent_at: string | null;
+  created_at: string;
+};
+
+const shortDate = (value: string | null) =>
+  value ? new Date(value).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+// Liste des abonnés aux alertes : adresse, critères choisis, inscription et dernier e-mail reçu.
+function AlertSubscribers() {
+  const [rows, setRows] = useState<AlertSubscriber[] | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "active" | "pending">("all");
+
+  useEffect(() => {
+    apiRequest<AlertSubscriber[]>("/alerts/subscribers", { headers: adminHeaders() })
+      .then(setRows)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Liste indisponible."));
+  }, []);
+
+  const visible = useMemo(() => {
+    const words = query.trim().toLowerCase();
+    return (rows || []).filter((row) => {
+      if (filter === "active" && !row.confirmed_at) return false;
+      if (filter === "pending" && row.confirmed_at) return false;
+      return !words || `${row.email} ${row.category} ${row.city} ${row.contract_type} ${row.keywords}`.toLowerCase().includes(words);
+    });
+  }, [rows, query, filter]);
+
+  if (error) return <p className="adm-alert adm-alert-error" role="alert"><TriangleAlert size={16} /> {error}</p>;
+  if (!rows) return <p className="adm-alerts-list adm-muted-text">Chargement des abonnés…</p>;
+  const active = rows.filter((row) => row.confirmed_at).length;
+  return (
+    <div className="adm-alerts-list">
+      <div className="adm-alerts-tools">
+        <label className="adm-search">
+          <Search size={16} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher une adresse, une ville, un mot-clé…" aria-label="Rechercher un abonné" />
+        </label>
+        <span className="adm-segmented" role="tablist" aria-label="Filtrer les abonnés">
+          {([["all", `Tous (${rows.length})`], ["active", `Actifs (${active})`], ["pending", `En attente (${rows.length - active})`]] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? "is-active" : undefined} onClick={() => setFilter(id)}>
+              {label}
+            </button>
+          ))}
+        </span>
+      </div>
+      {visible.length === 0 ? (
+        <EmptyState text={rows.length === 0 ? "Aucun abonné pour le moment." : "Aucun abonné ne correspond."} />
+      ) : (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>Adresse e-mail</th>
+                <th>Critères</th>
+                <th>Statut</th>
+                <th>Inscription</th>
+                <th>Dernier e-mail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row) => {
+                const criteria = [row.category, row.city, row.contract_type, row.keywords && `« ${row.keywords} »`].filter(Boolean).join(" · ");
+                return (
+                  <tr key={row.id}>
+                    <td><strong>{row.email}</strong></td>
+                    <td><span>{criteria || "Toutes les offres"}</span></td>
+                    <td>
+                      <span className={`adm-alert-status ${row.confirmed_at ? "is-active" : "is-pending"}`}>{row.confirmed_at ? "Actif" : "En attente"}</span>
+                    </td>
+                    <td>{shortDate(row.confirmed_at || row.created_at)}</td>
+                    <td>{shortDate(row.last_sent_at)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="adm-table-footer">
+        {visible.length} abonné{visible.length > 1 ? "s" : ""} affiché{visible.length > 1 ? "s" : ""}. « En attente » : l’adresse n’a pas encore cliqué sur le lien de confirmation et ne reçoit rien.
+      </p>
+    </div>
+  );
+}
+
 type AlertStats = {
   confirmed: number;
   pending: number;
@@ -1806,10 +1901,11 @@ type AlertStats = {
 function AlertsPanel() {
   const [stats, setStats] = useState<AlertStats | null>(null);
   const [state, setState] = useState<{ status: "idle" | "pending" | "ok" | "error"; text: string }>({ status: "idle", text: "" });
+  const [showList, setShowList] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setStats(await apiRequest<AlertStats>("/alerts/stats", { headers: adminHeaders() }));
+      setStats(await apiRequest<AlertStats>("/alerts/stats",{ headers: adminHeaders() }));
     } catch {
       setStats(null); // API pas encore à jour : le panneau reste discret
     }
@@ -1845,9 +1941,15 @@ function AlertsPanel() {
             ` Dernier envoi : ${new Date(run.finished_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}, ${run.error ? `erreur (${run.error})` : `${run.sent ?? 0} e-mail(s) envoyé(s)${run.failed ? `, ${run.failed} échec(s)` : ""}${run.limited ? ", limite du jour atteinte" : ""}`}.`}
         </p>
       </div>
-      <button type="button" className="adm-btn adm-btn-ghost" onClick={sendNow} disabled={state.status === "pending" || stats.running}>
-        <Send size={16} /> {stats.running ? "Envoi en cours…" : "Envoyer maintenant"}
-      </button>
+      <span className="adm-alerts-actions">
+        <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setShowList((value) => !value)} aria-expanded={showList}>
+          <Mail size={16} /> {showList ? "Masquer les abonnés" : "Voir les abonnés"}
+        </button>
+        <button type="button" className="adm-btn adm-btn-ghost" onClick={sendNow} disabled={state.status === "pending" || stats.running}>
+          <Send size={16} /> {stats.running ? "Envoi en cours…" : "Envoyer maintenant"}
+        </button>
+      </span>
+      {showList && <AlertSubscribers />}
       {state.status === "ok" && (
         <p className="adm-alert adm-alert-success" role="status">
           <CircleCheck size={16} /> {state.text}

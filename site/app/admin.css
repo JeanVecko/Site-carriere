@@ -642,3 +642,14 @@ html[data-theme="dark"] .adm-social-post.is-done { border-color: #1f5a3a; border
 .adm-pubstats-note { color: var(--adm-muted); font-size: 12.5px; margin: 10px 0 0; }
 .adm-pubstats-error { color: var(--adm-danger); font-size: 12.5px; margin: 6px 0 0; }
 @media (max-width: 860px) { .adm-pubstats-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Liste des abonnés aux alertes (onglet Messages) */
+.adm-alerts-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-alerts-list { border-top: 1px solid var(--adm-border); flex-basis: 100%; margin: 4px -20px -20px; }
+.adm-alerts-list > .adm-muted-text { margin: 0; padding: 14px 20px; }
+.adm-alerts-tools { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; padding: 14px 20px; }
+.adm-alerts-list .adm-table { min-width: 680px; }
+.adm-alerts-list .adm-table td strong { overflow-wrap: anywhere; }
+.adm-alert-status { border-radius: 999px; display: inline-block !important; font-size: 12px !important; font-weight: 600; margin: 0 !important; padding: 2px 10px; }
+.adm-alert-status.is-active { background: #e7f6ec; color: #17733a !important; }
+.adm-alert-status.is-pending { background: var(--pub-gold-soft, #fff6dc); color: #8a6a00 !important; }
