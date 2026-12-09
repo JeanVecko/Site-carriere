@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, Copy, Download, PencilLine, RefreshCw, TriangleAlert } from "lucide-react";
+import { BarChart3, Copy, Download, ImageIcon, PencilLine, RefreshCw, TriangleAlert } from "lucide-react";
 import { adminHeaders, apiRequest } from "../lib/api";
 import { DEFAULT_SURVEY, OTHER_PREFIX, SURVEY_ID, toDefinition, type SurveyDefinition } from "../lib/survey-formations";
 import AdminSurveyEditor from "./AdminSurveyEditor";
+import AdminSurveyShare from "./AdminSurveyShare";
 
 type SurveyResponse = { id: number; answers: Record<string, string | string[]>; created_at: string };
 
@@ -19,7 +20,7 @@ export default function AdminSurvey({ setToast }: { setToast: Toast }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [survey, setSurvey] = useState<SurveyDefinition | null>(null);
-  const [tab, setTab] = useState<"results" | "edit">("results");
+  const [tab, setTab] = useState<"results" | "edit" | "share">("results");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -149,11 +150,16 @@ export default function AdminSurvey({ setToast }: { setToast: Toast }) {
         <button type="button" role="tab" aria-selected={tab === "edit"} className={tab === "edit" ? "is-active" : undefined} onClick={() => setTab("edit")}>
           <PencilLine size={15} /> Modifier le sondage
         </button>
+        <button type="button" role="tab" aria-selected={tab === "share"} className={tab === "share" ? "is-active" : undefined} onClick={() => setTab("share")}>
+          <ImageIcon size={15} /> Partager en image
+        </button>
       </span>
 
       {tab === "edit" && survey && (
-        <AdminSurveyEditor key={survey.updated_at || "origine"} survey={survey} responses={total} onSaved={setSurvey} setToast={setToast} />
+        <AdminSurveyEditor key={survey.updated_at || "origine"} survey={survey} responses={total} onSaved={(saved, edited) => { setSurvey(saved); if (edited) setTab("share"); }} setToast={setToast} />
       )}
+
+      {tab === "share" && survey && <AdminSurveyShare key={survey.updated_at || "origine"} survey={survey} />}
 
       {tab === "results" && rows !== null && total === 0 && !error && (
         <section className="adm-card">

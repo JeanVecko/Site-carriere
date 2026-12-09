@@ -45,7 +45,7 @@ export default function AdminSurveyEditor({
 }: {
   survey: SurveyDefinition;
   responses: number;
-  onSaved: (survey: SurveyDefinition) => void;
+  onSaved: (survey: SurveyDefinition, edited: boolean) => void; // edited : questions ou textes enregistrés (pas une simple ouverture/fermeture)
   setToast: Toast;
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(survey));
@@ -93,14 +93,14 @@ export default function AdminSurveyEditor({
     return "";
   }
 
-  async function save(body: Record<string, unknown>, success: string) {
+  async function save(body: Record<string, unknown>, success: string, edited = false) {
     setSaving(true);
     setError("");
     try {
       const saved = toDefinition(await apiRequest<Partial<SurveyDefinition>>(`/admin/surveys/${SURVEY_ID}`, { method: "PUT", headers: adminHeaders(), body: JSON.stringify(body) }));
-      onSaved(saved);
       setDraft(toDraft(saved));
       setDirty(false);
+      onSaved(saved, edited);
       setToast({ type: "success", text: success });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Enregistrement impossible.");
@@ -113,7 +113,7 @@ export default function AdminSurveyEditor({
     const issue = problem();
     if (issue) return setError(issue);
     if (responses > 0 && !(await confirmDialog({ tone: "info", title: "Enregistrer les modifications ?", message: `${responses} réponse${responses > 1 ? "s ont" : " a"} déjà été reçue${responses > 1 ? "s" : ""}. Si vous changez le texte d’un choix, les anciennes réponses resteront comptées sous l’ancien texte.`, confirmLabel: "Enregistrer" }))) return;
-    await save({ definition: fromDraft(draft), open: survey.open }, "Sondage enregistré : il est à jour sur le site.");
+    await save({ definition: fromDraft(draft), open: survey.open }, "Sondage enregistré : préparez maintenant son affiche à partager.", true);
   }
 
   async function toggleOpen() {
