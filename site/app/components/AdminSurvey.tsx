@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, Copy, Download, ImageIcon, PencilLine, RefreshCw, TriangleAlert } from "lucide-react";
+import { BarChart3, Copy, Download, ImageIcon, PencilLine, RefreshCw, TriangleAlert, Users } from "lucide-react";
 import { adminHeaders, apiRequest } from "../lib/api";
 import { DEFAULT_SURVEY, OTHER_PREFIX, SURVEY_ID, toDefinition, type SurveyDefinition } from "../lib/survey-formations";
 import AdminSurveyEditor from "./AdminSurveyEditor";
 import AdminSurveyShare from "./AdminSurveyShare";
+import AdminSurveyResponses from "./AdminSurveyResponses";
 
 type SurveyResponse = { id: number; answers: Record<string, string | string[]>; created_at: string };
 
@@ -20,7 +21,7 @@ export default function AdminSurvey({ setToast }: { setToast: Toast }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [survey, setSurvey] = useState<SurveyDefinition | null>(null);
-  const [tab, setTab] = useState<"results" | "edit" | "share">("results");
+  const [tab, setTab] = useState<"results" | "people" | "edit" | "share">("results");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,6 +148,9 @@ export default function AdminSurvey({ setToast }: { setToast: Toast }) {
         <button type="button" role="tab" aria-selected={tab === "results"} className={tab === "results" ? "is-active" : undefined} onClick={() => setTab("results")}>
           <BarChart3 size={15} /> Résultats
         </button>
+        <button type="button" role="tab" aria-selected={tab === "people"} className={tab === "people" ? "is-active" : undefined} onClick={() => setTab("people")}>
+          <Users size={15} /> Réponses par personne{total ? ` (${total})` : ""}
+        </button>
         <button type="button" role="tab" aria-selected={tab === "edit"} className={tab === "edit" ? "is-active" : undefined} onClick={() => setTab("edit")}>
           <PencilLine size={15} /> Modifier le sondage
         </button>
@@ -161,7 +165,9 @@ export default function AdminSurvey({ setToast }: { setToast: Toast }) {
 
       {tab === "share" && survey && <AdminSurveyShare key={survey.updated_at || "origine"} survey={survey} />}
 
-      {tab === "results" && rows !== null && total === 0 && !error && (
+      {tab === "people" && total > 0 && rows && <AdminSurveyResponses rows={rows} questions={questions} />}
+
+      {(tab === "results" || tab === "people") && rows !== null && total === 0 && !error && (
         <section className="adm-card">
           <p className="adm-muted-text">Aucune réponse pour le moment. Partagez le lien sur WhatsApp, Facebook et TikTok.</p>
         </section>

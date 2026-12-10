@@ -424,3 +424,12 @@ html[data-theme="dark"] .adm-survey-others { background: rgba(255, 255, 255, .04
 html[data-theme="dark"] .adm-sv-field input, html[data-theme="dark"] .adm-sv-field select, html[data-theme="dark"] .adm-sv-field textarea, html[data-theme="dark"] .adm-sv-checks input[type="number"] { border-color: rgba(255, 255, 255, .14); }
 html[data-theme="dark"] .adm-alert-warning { background: rgba(217, 164, 0, .12); border-color: rgba(217, 164, 0, .3); color: #f0c94a; }
 html[data-theme="dark"] .adm-sv-savebar { box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+
+html[data-theme="dark"] .adm-sv-people-search { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .adm-sv-people-list > li { border-color: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .adm-sv-people-list > li.is-open { border-color: #3b82f6; }
+html[data-theme="dark"] .adm-sv-person:hover { background: rgba(255, 255, 255, .04); }
+html[data-theme="dark"] .adm-sv-person-contact { color: #93c5fd; }
+html[data-theme="dark"] .adm-sv-answers { border-top-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .adm-sv-answers > div { border-bottom-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .adm-sv-answers dt b { color: #fbbf24; }
