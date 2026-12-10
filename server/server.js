@@ -2668,7 +2668,17 @@ async function sendAlertDigests() {
       await sendTransactionalEmail({
         to: alert.email,
         subject: `${count} nouvelle${count > 1 ? 's' : ''} publication${count > 1 ? 's' : ''} pour vous – Carrières RDC`,
-        text: `Bonjour,\n\nVoici les nouvelles publications correspondant à votre alerte (${alertSummary(alert)}) :\n\n${lines.join('\n\n')}\n\nToutes les offres : ${frontendUrl}/offres\n\n—\nCarrières RDC — les opportunités de la RDC, au même endroit.\nVous recevez cet e-mail car vous avez créé une alerte sur ${frontendUrl.replace(/^https?:\/\//, '')}.\nSe désabonner : ${unsubscribe}`,
+        text: [
+          'Bonjour Madame, Monsieur,',
+          'Nous espérons que vous allez bien.',
+          `Bonne nouvelle : ${count > 1 ? `${count} nouvelles publications correspondent` : 'une nouvelle publication correspond'} à votre alerte (${alertSummary(alert)}). ${count > 1 ? 'Les voici' : 'La voici'} :`,
+          lines.join('\n\n'),
+          'Prenez le temps de bien lire chaque annonce et n’attendez pas la date limite pour postuler : les premières candidatures sont souvent les plus remarquées.',
+          `Toutes les offres du moment : ${frontendUrl}/offres`,
+          'Nous vous souhaitons beaucoup de succès dans vos démarches.',
+          `Bien cordialement,\nL’équipe Carrières RDC\n${frontendUrl.replace(/^https?:\/\//, '')}`,
+          `—\nVous recevez cet e-mail car vous avez créé une alerte sur ${frontendUrl.replace(/^https?:\/\//, '')}.\nSe désabonner : ${unsubscribe}`,
+        ].join('\n\n'),
         headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
       });
       await pool.query('UPDATE alert_subscriptions SET last_sent_at = NOW() WHERE id = $1', [alert.id]);
