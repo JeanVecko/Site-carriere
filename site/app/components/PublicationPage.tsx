@@ -253,7 +253,7 @@ export default async function PublicationPage({ params, base }: PublicationProps
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jobPostingJsonLd(item) }} />
       )}
 
-      <section className="pub-offer-hero oh2">
+      <section className="pub-offer-hero oh2 oh3">
         <div className="pub-container">
           <nav className="pub-breadcrumb pub-breadcrumb-light" aria-label="Fil d’Ariane">
             <Link href="/">Accueil</Link> <span aria-hidden="true">/</span>{" "}
@@ -279,12 +279,12 @@ export default async function PublicationPage({ params, base }: PublicationProps
                 )}
               </p>
               <h1>{shownTitle}</h1>
-              <ul className="oh2-facts">
-                <li className="oh2-company">
-                  <Building2 size={16} aria-hidden="true" />
-                  {company ? <Link href={companyHref(company.slug)}>{decodeEntities(item.company)}</Link> : <span>{decodeEntities(item.company)}</span>}
-                  {item.verified && <VerifiedBadge />}
-                </li>
+              <p className="oh3-company">
+                <Building2 size={17} aria-hidden="true" />
+                {company ? <Link href={companyHref(company.slug)}>{decodeEntities(item.company)}</Link> : <span>{decodeEntities(item.company)}</span>}
+                {item.verified && <VerifiedBadge />}
+              </p>
+              <ul className="oh2-facts oh3-facts">
                 {item.location && (
                   <li>
                     <MapPin size={16} aria-hidden="true" /> {decodeEntities(item.location)}
@@ -307,7 +307,12 @@ export default async function PublicationPage({ params, base }: PublicationProps
                 )}
               </ul>
             </div>
-            <div className="pub-offer-hero-actions">
+            <div className="pub-offer-hero-actions oh3-panel">
+              {countdown && (
+                <p className={`oh3-countdown ${countdown.tone}`}>
+                  <Hourglass size={15} aria-hidden="true" /> {countdown.text}
+                </p>
+              )}
               {canApply && (
                 <a className="pub-btn pub-btn-gold pub-offer-hero-cta" {...ctaProps}>
                   <CtaIcon size={16} /> {applyLabel}
