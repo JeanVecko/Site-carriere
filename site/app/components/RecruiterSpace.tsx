@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import RecruiterSubmissions from "./RecruiterSubmissions";
 import RecruiterCompanyPage from "./RecruiterCompanyPage";
+import RecruiterApplications from "./RecruiterApplications";
 import {
   CONTACT_EMAIL,
   FEATURED_PLANS,
@@ -57,8 +58,12 @@ type Offer = {
   filled_at?: string | null; // poste déclaré pourvu (offre retirée)
   extension_request_days?: number | null; // prolongation demandée, en attente de validation
   hidden: boolean;
+  applications?: number; // candidatures reçues sur le site
+  applications_new?: number; // dont pas encore ouvertes
 };
-type Space = { email: string; organization: string; contact: string; offers: Offer[] };
+type Space = { email: string; organization: string; contact: string; applications_enabled?: boolean; offers: Offer[] };
+
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
 
 function subscribe(callback: () => void) {
   window.addEventListener(AUTH_EVENT, callback);
@@ -280,6 +285,15 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
                         {offer.extension_request_days && !offer.filled_at && (
                           <> · <em className="rec-featured">Prolongation de {offer.extension_request_days} jours demandée</em></>
                         )}
+                        {Number(offer.applications || 0) > 0 && (
+                          <>
+                            {" "}·{" "}
+                            <a className="rec-apps-link" href="#candidatures">
+                              {plural(Number(offer.applications), "candidature")}
+                              {Number(offer.applications_new || 0) > 0 && ` (${plural(Number(offer.applications_new), "nouvelle")})`}
+                            </a>
+                          </>
+                        )}
                         {offer.featured && offer.featured_until && <> · <em className="rec-featured">★ À la une jusqu’au {formatDate(offer.featured_until)}</em></>}
                         {!offer.featured && offer.featured_request_days && (
                           <> · <em className="rec-featured">Demande « à la une » ({offer.featured_request_days} jours) envoyée</em></>
@@ -332,6 +346,13 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
           </div>
         )}
       </section>
+
+      <RecruiterApplications
+        enabled={Boolean(space.applications_enabled)}
+        organization={space.organization}
+        offers={space.offers}
+        onChange={() => void load()}
+      />
 
       <RecruiterCompanyPage />
 

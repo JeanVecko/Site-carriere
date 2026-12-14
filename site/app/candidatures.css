@@ -1,0 +1,96 @@
+/* Candidatures sur le site : formulaire de l'offre (apf), onglet de l'espace recruteur (rap), fenêtre admin (adm-reco). */
+
+.sr-only { border: 0; clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; width: 1px; }
+
+/* ---- Formulaire « Postuler » de la page d'offre ---- */
+.apf { display: flex; flex-direction: column; gap: 12px; }
+.apf .rec-field textarea { resize: vertical; }
+.apf-file { align-items: center; background: var(--pub-gold-soft); border: 1.5px dashed #f2d27a; border-radius: 10px; color: var(--pub-navy); cursor: pointer; display: flex; font-size: 14px; gap: 10px; padding: 12px 14px; position: relative; }
+.apf-file:hover { border-color: var(--pub-gold); }
+.apf-file em { font-style: normal; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apf-file.has-file { background: #e9f7ef; border-color: #8fd1a8; border-style: solid; color: #1d6b3d; }
+.apf-file input { cursor: pointer; inset: 0; opacity: 0; position: absolute; width: 100%; }
+.apf-file:focus-within { box-shadow: 0 0 0 3px rgba(9, 45, 99, .15); }
+.apf-trap { height: 1px; left: -9999px; opacity: 0; position: absolute; width: 1px; }
+.apf-consent { align-items: flex-start; color: var(--pub-dark); cursor: pointer; display: flex; font-size: 13px; gap: 9px; line-height: 1.45; }
+.apf-consent input { accent-color: var(--pub-navy); flex: none; height: 17px; margin-top: 1px; width: 17px; }
+.apf-privacy { align-items: center; color: var(--pub-muted); display: flex; font-size: 12px; gap: 6px; justify-content: center; margin: 0; }
+.apf-done { align-items: center; background: #e9f7ef; border: 1px solid #bfe5cd; border-radius: 12px; color: #1d6b3d; display: flex; flex-direction: column; gap: 6px; padding: 18px 16px; text-align: center; }
+.apf-done strong { font-size: 16px; }
+.apf-done p { color: #24543a; font-size: 13px; line-height: 1.5; margin: 0; }
+
+/* ---- Espace recruteur : onglet « Candidatures » ---- */
+.rec-apps-link { color: var(--pub-navy); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.rap { scroll-margin-top: 90px; }
+.rap-intro { scroll-margin-top: 90px; }
+.rap-intro .rec-card-title, .rap .rec-card-title { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.rap-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; padding-right: 18px; }
+.rap-count { background: var(--pub-navy); border-radius: 999px; color: #fff; font-size: 12px; padding: 2px 9px; }
+.rap-new { background: var(--pub-gold); border-radius: 999px; color: var(--pub-navy); font-size: 12px; padding: 2px 9px; }
+.rap-filters { align-items: end; border-bottom: 1px solid var(--pub-border); display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; padding: 4px 18px 16px; }
+.rap-filters .rec-field select, .rap-filters .rec-field input { font-size: 14px; padding: 9px 10px; }
+.rap-only { padding-bottom: 10px; white-space: nowrap; }
+.rap-list { list-style: none; margin: 0; padding: 0; }
+.rap-item { border-bottom: 1px solid var(--pub-border); display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+.rap-item.is-unseen { box-shadow: inset 3px 0 0 var(--pub-gold); }
+.rap-item.is-recommended { background: linear-gradient(90deg, rgba(255, 246, 220, .7), transparent 60%); }
+.rap-item-head { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
+.rap-item-head small { color: var(--pub-muted); display: block; font-size: 13px; margin-top: 3px; }
+.rap-name { align-items: center; color: var(--pub-dark); display: flex; flex-wrap: wrap; font-size: 16px; gap: 8px; }
+.rap-badge { align-items: center; border-radius: 999px; display: inline-flex; font-size: 11.5px; font-style: normal; font-weight: 700; gap: 4px; padding: 3px 9px; white-space: nowrap; }
+.rap-badge.is-new { background: var(--pub-gold); color: var(--pub-navy); }
+.rap-badge.is-recommended { background: var(--pub-navy); color: #fff; }
+.rap-badge.is-recommended svg { color: var(--pub-gold-2); }
+.rap-badge.is-nouvelle { background: #eef2f8; color: #3b4a63; }
+.rap-badge.is-preselectionnee { background: #e6efff; color: #1d4ea8; }
+.rap-badge.is-entretien { background: var(--pub-gold-soft); color: #7a5a00; }
+.rap-badge.is-retenue { background: #e9f7ef; color: #1d6b3d; }
+.rap-badge.is-non_retenue { background: #f4f4f5; color: #6b7280; }
+.rap-status select { border: 1px solid var(--pub-border); border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; }
+.rap-status select.is-nouvelle { background: #eef2f8; color: #3b4a63; }
+.rap-status select.is-preselectionnee { background: #e6efff; border-color: #bcd0f5; color: #1d4ea8; }
+.rap-status select.is-entretien { background: var(--pub-gold-soft); border-color: #f2d27a; color: #7a5a00; }
+.rap-status select.is-retenue { background: #e9f7ef; border-color: #bfe5cd; color: #1d6b3d; }
+.rap-status select.is-non_retenue { background: #f4f4f5; color: #6b7280; }
+.rap-contacts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.rap-contacts a { align-items: center; color: var(--pub-navy); display: inline-flex; gap: 5px; overflow-wrap: anywhere; }
+.rap-reco { background: var(--pub-gold-soft); border-left: 3px solid var(--pub-gold); border-radius: 8px; padding: 10px 12px; }
+.rap-reco strong { color: var(--pub-navy); display: block; font-size: 12.5px; margin-bottom: 3px; }
+.rap-reco p, .rap-message { color: var(--pub-dark); font-size: 14px; line-height: 1.5; margin: 0; white-space: pre-line; }
+.rap-message { color: var(--pub-muted); font-style: italic; }
+.rap-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.rap-note { flex: 1 1 240px; }
+.rap-note textarea { border: 1px solid var(--pub-border); border-radius: 10px; font: inherit; font-size: 13.5px; min-height: 36px; padding: 8px 10px; resize: vertical; width: 100%; }
+.rap-foot { font-size: 12.5px; padding: 12px 18px 16px; }
+@media (max-width: 760px) {
+  .rap-filters { grid-template-columns: 1fr 1fr; }
+  .rap-filters .rec-field:nth-child(3), .rap-only { grid-column: span 2; }
+  .rap-item-head { flex-direction: column; }
+}
+
+/* ---- Admin : fenêtre « Candidatures et recommandations » ---- */
+.adm-reco-modal { max-width: 680px; }
+.adm-reco-sub { color: var(--pub-navy); font-size: 15px; margin: 6px 0 0; }
+.adm-reco-offers, .adm-reco-list { border: 1px solid var(--pub-border); border-radius: 10px; list-style: none; margin: 0; padding: 0; }
+.adm-reco-offers li, .adm-reco-list li { align-items: center; border-bottom: 1px solid var(--pub-border); display: flex; font-size: 14px; gap: 12px; justify-content: space-between; padding: 9px 12px; }
+.adm-reco-offers li:last-child, .adm-reco-list li:last-child { border-bottom: 0; }
+.adm-reco-offers em { color: var(--pub-muted); font-style: normal; }
+.adm-reco-offers strong { color: var(--pub-navy); white-space: nowrap; }
+.adm-reco-offers small { color: var(--pub-muted); font-weight: 500; }
+.adm-reco-form { display: flex; flex-direction: column; gap: 12px; }
+.adm-reco-row { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .adm-reco-row { grid-template-columns: 1fr; } }
+
+/* ---- Thème sombre ---- */
+html[data-theme="dark"] .apf-file { background: #2a2410; border-color: #6b5a1c; color: #f4d77a; }
+html[data-theme="dark"] .apf-file.has-file { background: #10291c; border-color: #2f6b47; color: #8fe0ae; }
+html[data-theme="dark"] .apf-consent, html[data-theme="dark"] .rap-name, html[data-theme="dark"] .rap-reco p { color: #e7edf7; }
+html[data-theme="dark"] .apf-done { background: #10291c; border-color: #2f6b47; color: #8fe0ae; }
+html[data-theme="dark"] .apf-done p { color: #b7dcc4; }
+html[data-theme="dark"] .rec-apps-link, html[data-theme="dark"] .rap-contacts a, html[data-theme="dark"] .adm-reco-sub, html[data-theme="dark"] .adm-reco-offers strong { color: #f4d77a; }
+html[data-theme="dark"] .rap-item.is-recommended { background: linear-gradient(90deg, rgba(217, 164, 0, .1), transparent 60%); }
+html[data-theme="dark"] .rap-reco { background: #2a2410; }
+html[data-theme="dark"] .rap-reco strong { color: #f4d77a; }
+html[data-theme="dark"] .rap-note textarea, html[data-theme="dark"] .rap-status select { background: #0f1b33; border-color: #2c4170; color: #dbe6f7; }
+html[data-theme="dark"] .rap-item, html[data-theme="dark"] .rap-filters, html[data-theme="dark"] .adm-reco-offers, html[data-theme="dark"] .adm-reco-list,
+html[data-theme="dark"] .adm-reco-offers li, html[data-theme="dark"] .adm-reco-list li { border-color: #2c3f62; }

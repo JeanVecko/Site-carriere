@@ -11,6 +11,7 @@ import "./piedpage.css";
 import "./description.css";
 import "./harmonie.css";
 import "./listhero.css";
+import "./candidatures.css";
 import PageTransition from "./components/PageTransition";
 import AppInstall from "./components/AppInstall";
 import DialogHost from "./components/Dialogs";

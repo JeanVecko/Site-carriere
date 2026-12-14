@@ -45,6 +45,7 @@ export type Announcement = {
   extension_request_days?: number | null; // prolongation demandée par le recruteur, à valider
   featured_requested_at?: string | null;
   organization_name?: string;
+  on_site_apply?: boolean; // entreprise partenaire : candidature directement sur le site (formulaire + CV)
 };
 
 // Espace recruteur ouvert par l'administrateur (société + contact).
@@ -154,6 +155,38 @@ export type Recruiter = {
   offers: number;
   views: number;
   applies: number;
+  applications_enabled?: boolean; // candidatures reçues sur le site, dans l'espace recruteur
+  applications?: number; // candidatures reçues (chiffre seulement)
+  recommended?: number; // dont candidats recommandés par Carrières RDC
+};
+
+// Candidature reçue sur le site (espace recruteur). Le CV se télécharge à part, avec le jeton du recruteur.
+export type ApplicationStatus = "nouvelle" | "preselectionnee" | "entretien" | "retenue" | "non_retenue";
+export const APPLICATION_STATUSES: Array<{ value: ApplicationStatus; label: string }> = [
+  { value: "nouvelle", label: "Nouvelle" },
+  { value: "preselectionnee", label: "Présélectionnée" },
+  { value: "entretien", label: "Entretien" },
+  { value: "retenue", label: "Retenue" },
+  { value: "non_retenue", label: "Non retenue" },
+];
+export type JobApplication = {
+  id: number | string;
+  announcement_id: number | string;
+  offer_title: string;
+  source: "candidat" | "carrieres";
+  full_name: string;
+  email: string;
+  phone: string;
+  message: string;
+  recommendation: string;
+  cv_name: string;
+  cv_size: number;
+  has_cv: boolean;
+  status: ApplicationStatus;
+  recruiter_note: string;
+  seen_at: string | null;
+  updated_at: string | null;
+  created_at: string;
 };
 
 export type AnnouncementMedia = {

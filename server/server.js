@@ -407,6 +407,32 @@ async function migrateDatabase() {
   // Index pour le cloisonnement multi-tenant
   await rawQuery('CREATE INDEX IF NOT EXISTS idx_announcements_org ON announcements(organization_id)');
   await rawQuery('CREATE INDEX IF NOT EXISTS idx_users_org ON users(organization_id)');
+  // Candidatures reçues sur le site pour les offres des entreprises partenaires (option activée par l'administrateur).
+  // Le CV est chiffré : seul l'espace recruteur de l'entreprise peut le lire ; l'admin ne voit que des chiffres.
+  await rawQuery('ALTER TABLE organizations ADD COLUMN IF NOT EXISTS applications_enabled BOOLEAN NOT NULL DEFAULT FALSE');
+  await rawQuery(`CREATE TABLE IF NOT EXISTS job_applications (
+    id BIGSERIAL PRIMARY KEY,
+    announcement_id BIGINT NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+    organization_id BIGINT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    source TEXT NOT NULL DEFAULT 'candidat',
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    recommendation TEXT NOT NULL DEFAULT '',
+    cv_name TEXT NOT NULL DEFAULT '',
+    cv_size INTEGER NOT NULL DEFAULT 0,
+    cv BYTEA,
+    consent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    status TEXT NOT NULL DEFAULT 'nouvelle',
+    recruiter_note TEXT NOT NULL DEFAULT '',
+    seen_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await rawQuery('CREATE INDEX IF NOT EXISTS job_applications_org_idx ON job_applications (organization_id, created_at DESC)');
+  await rawQuery('CREATE INDEX IF NOT EXISTS job_applications_offer_idx ON job_applications (announcement_id)');
+  await rawQuery('CREATE UNIQUE INDEX IF NOT EXISTS job_applications_unique_idx ON job_applications (announcement_id, lower(email)) WHERE email <> \'\'');
   // Les publications de démonstration ne sont plus insérées automatiquement : une base vide reste vide
   // (sinon elles réapparaîtraient à chaque redémarrage de l'API après leur suppression).
 }
@@ -1038,7 +1064,7 @@ app.get('/api/announcements/:id/cover', async (request, response) => {
 app.get('/api/announcements', async (request, response) => {
   const category = clean(request.query.category);
   const values = category ? [category] : [];
-  const result = await pool.query(`SELECT id, slug, title, category, company, location, description, contract_type, to_char(deadline, 'YYYY-MM-DD') AS deadline, apply_contact, source_url, salary, created_at, jsonb_array_length(media) AS media_count, ${HAS_COVER_SQL} AS has_cover, ${MEDIA_VERSION_SQL} AS media_version, ${FEATURED_SQL} AS featured, to_char(featured_until, 'YYYY-MM-DD') AS featured_until, COALESCE((SELECT org.verified_at IS NOT NULL FROM organizations org WHERE org.id = announcements.organization_id), FALSE) AS verified, (SELECT org.slug FROM organizations org WHERE org.id = announcements.organization_id AND org.profile IS NOT NULL AND org.account_status = 'active') AS company_slug FROM announcements WHERE ${PUBLICLY_VISIBLE_SQL} ${category ? 'AND category = $1' : ''} ORDER BY ${FEATURED_SQL} DESC, created_at DESC`, values);
+  const result = await pool.query(`SELECT id, slug, title, category, company, location, description, contract_type, to_char(deadline, 'YYYY-MM-DD') AS deadline, apply_contact, source_url, salary, created_at, jsonb_array_length(media) AS media_count, ${HAS_COVER_SQL} AS has_cover, ${MEDIA_VERSION_SQL} AS media_version, ${FEATURED_SQL} AS featured, to_char(featured_until, 'YYYY-MM-DD') AS featured_until, COALESCE((SELECT org.verified_at IS NOT NULL FROM organizations org WHERE org.id = announcements.organization_id), FALSE) AS verified, (SELECT org.slug FROM organizations org WHERE org.id = announcements.organization_id AND org.profile IS NOT NULL AND org.account_status = 'active') AS company_slug, COALESCE((SELECT org.applications_enabled AND org.account_status = 'active' FROM organizations org WHERE org.id = announcements.organization_id), FALSE) AS on_site_apply FROM announcements WHERE ${PUBLICLY_VISIBLE_SQL} ${category ? 'AND category = $1' : ''} ORDER BY ${FEATURED_SQL} DESC, created_at DESC`, values);
   response.json(result.rows);
 });
 
@@ -1076,7 +1102,7 @@ app.get('/api/announcements/:id', async (request, response) => {
     else if (legacy) value = legacy[1];
     else return response.status(404).json({ error: 'Annonce introuvable.' });
   }
-  const result = await pool.query(`SELECT id, slug, title, category, company, location, description, contract_type, to_char(deadline, 'YYYY-MM-DD') AS deadline, apply_contact, source_url, salary, created_at, COALESCE((SELECT jsonb_agg(m - 'dataUrl') FROM jsonb_array_elements(media) AS m), '[]'::jsonb) AS media, ${MEDIA_VERSION_SQL} AS media_version, ${FEATURED_SQL} AS featured, to_char(featured_until, 'YYYY-MM-DD') AS featured_until, COALESCE((SELECT org.verified_at IS NOT NULL FROM organizations org WHERE org.id = announcements.organization_id), FALSE) AS verified, (SELECT org.slug FROM organizations org WHERE org.id = announcements.organization_id AND org.profile IS NOT NULL AND org.account_status = 'active') AS company_slug FROM announcements WHERE ${where} AND ${PUBLICLY_VISIBLE_SQL}`, [value]);
+  const result = await pool.query(`SELECT id, slug, title, category, company, location, description, contract_type, to_char(deadline, 'YYYY-MM-DD') AS deadline, apply_contact, source_url, salary, created_at, COALESCE((SELECT jsonb_agg(m - 'dataUrl') FROM jsonb_array_elements(media) AS m), '[]'::jsonb) AS media, ${MEDIA_VERSION_SQL} AS media_version, ${FEATURED_SQL} AS featured, to_char(featured_until, 'YYYY-MM-DD') AS featured_until, COALESCE((SELECT org.verified_at IS NOT NULL FROM organizations org WHERE org.id = announcements.organization_id), FALSE) AS verified, (SELECT org.slug FROM organizations org WHERE org.id = announcements.organization_id AND org.profile IS NOT NULL AND org.account_status = 'active') AS company_slug, COALESCE((SELECT org.applications_enabled AND org.account_status = 'active' FROM organizations org WHERE org.id = announcements.organization_id), FALSE) AS on_site_apply FROM announcements WHERE ${where} AND ${PUBLICLY_VISIBLE_SQL}`, [value]);
   if (!result.rows[0]) return response.status(404).json({ error: 'Annonce introuvable.' });
   response.json(result.rows[0]);
 });
@@ -1161,7 +1187,7 @@ const recentHits = new Map();
 const HIT_WINDOW_MS = 30 * 60 * 1000;
 const BOT_PATTERN = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|preview|curl|wget|python|headless/i;
 const EVENT_SOURCES = ['direct', 'site', 'facebook', 'whatsapp', 'google', 'linkedin', 'tiktok', 'email', 'autre'];
-const APPLY_CHANNELS = ['web', 'email', 'whatsapp', 'phone'];
+const APPLY_CHANNELS = ['web', 'email', 'whatsapp', 'phone', 'site'];
 
 function isFreshHit(request, id, kind) {
   if (BOT_PATTERN.test(request.get('user-agent') || '')) return false;
@@ -1350,7 +1376,10 @@ const RECRUITER_LIST_SQL = `
          (o.profile IS NOT NULL) AS has_profile, (o.profile_draft IS NOT NULL) AS profile_pending,
          u.id AS user_id, u.email, COALESCE(u.data->>'contact', '') AS contact, u.email_verified_at AS activated_at,
          NULLIF(u.data->>'last_login_at', '') AS last_login_at,
-         COALESCE(s.offers, 0)::int AS offers, COALESCE(s.views, 0)::int AS views, COALESCE(s.applies, 0)::int AS applies
+         COALESCE(s.offers, 0)::int AS offers, COALESCE(s.views, 0)::int AS views, COALESCE(s.applies, 0)::int AS applies,
+         o.applications_enabled,
+         (SELECT COUNT(*) FROM job_applications j WHERE j.organization_id = o.id)::int AS applications,
+         (SELECT COUNT(*) FROM job_applications j WHERE j.organization_id = o.id AND j.source = 'carrieres')::int AS recommended
   FROM organizations o
   LEFT JOIN LATERAL (
     SELECT * FROM users WHERE organization_id = o.id AND role = 'recruteur' ORDER BY (organization_role = 'owner') DESC, id LIMIT 1
@@ -1456,7 +1485,7 @@ const REPORT_SOURCE_LABELS = {
   direct: 'Accès direct / applications', site: 'Navigation sur Carrières RDC', facebook: 'Facebook', whatsapp: 'WhatsApp',
   google: 'Google', linkedin: 'LinkedIn', tiktok: 'TikTok', email: 'Alertes et messageries e-mail', autre: 'Autres sites',
 };
-const REPORT_CHANNEL_LABELS = { web: 'Lien de candidature', email: 'E-mail', whatsapp: 'WhatsApp', phone: 'Appel téléphonique', '': 'Non précisé' };
+const REPORT_CHANNEL_LABELS = { site: 'Candidature sur Carrières RDC', web: 'Lien de candidature', email: 'E-mail', whatsapp: 'WhatsApp', phone: 'Appel téléphonique', '': 'Non précisé' };
 const frNumber = (value) => Number(value || 0).toLocaleString('fr-FR');
 const frDate = (value) => new Date(`${String(value).slice(0, 10)}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -1977,10 +2006,12 @@ function requireRecruiter(request, response, next) {
 // Tableau de bord du recruteur : sa société et les offres rattachées, avec leurs statistiques.
 app.get('/api/recruiter/me', requireRecruiter, safe(async (request, response) => {
   const [organization, offers] = await Promise.all([
-    pool.query(`SELECT o.name, COALESCE(u.data->>'contact', '') AS contact FROM organizations o JOIN users u ON u.id = $2 WHERE o.id = $1`, [request.user.organization_id, request.user.id]),
+    pool.query(`SELECT o.name, o.applications_enabled, COALESCE(u.data->>'contact', '') AS contact FROM organizations o JOIN users u ON u.id = $2 WHERE o.id = $1`, [request.user.organization_id, request.user.id]),
     pool.query(
       `SELECT id, slug, title, category, company, location, contract_type, to_char(deadline, 'YYYY-MM-DD') AS deadline, created_at,
               views, apply_clicks, saves, ${FEATURED_SQL} AS featured, to_char(featured_until, 'YYYY-MM-DD') AS featured_until,
+              (SELECT COUNT(*) FROM job_applications j WHERE j.announcement_id = announcements.id)::int AS applications,
+              (SELECT COUNT(*) FROM job_applications j WHERE j.announcement_id = announcements.id AND j.seen_at IS NULL)::int AS applications_new,
               featured_request_days, featured_requested_at, filled_at,
               (SELECT x.days FROM offer_extension_requests x WHERE x.announcement_id = announcements.id AND x.status = 'pending' LIMIT 1) AS extension_request_days,
               (filled_at IS NOT NULL OR NOT (deadline IS NULL OR NOW() < ((deadline + 2)::timestamp AT TIME ZONE 'Africa/Kinshasa'))) AS hidden
@@ -1988,7 +2019,13 @@ app.get('/api/recruiter/me', requireRecruiter, safe(async (request, response) =>
       [request.user.organization_id]
     ),
   ]);
-  response.json({ email: request.user.email, organization: organization.rows[0]?.name || '', contact: organization.rows[0]?.contact || '', offers: offers.rows });
+  response.json({
+    email: request.user.email,
+    organization: organization.rows[0]?.name || '',
+    contact: organization.rows[0]?.contact || '',
+    applications_enabled: Boolean(organization.rows[0]?.applications_enabled),
+    offers: offers.rows,
+  });
 }));
 
 app.get('/api/recruiter/offers/:id/report', requireRecruiter, safe(async (request, response) => {
@@ -2083,6 +2120,266 @@ app.delete('/api/recruiter/submissions/:id', requireRecruiter, safe(async (reque
   if (!result.rows[0]) return response.status(404).json({ error: 'Proposition introuvable ou déjà traitée.' });
   response.status(204).end();
 }));
+
+/* ===== Candidatures sur le site (offres des entreprises partenaires) =====
+   Le candidat postule sans compte (nom, contacts, CV en PDF, accord pour la transmission). La candidature va
+   directement dans l'espace recruteur de l'entreprise, qui la traite seule. Carrières RDC ne voit pas les CV des
+   candidats : aucune route d'administration ne renvoie le CV ni les coordonnées, et le fichier est chiffré en base.
+   Carrières RDC peut en plus recommander un candidat de son réseau (badge « Recommandé par Carrières RDC »). */
+
+const APPLICATION_STATUSES = ['nouvelle', 'preselectionnee', 'entretien', 'retenue', 'non_retenue'];
+const CV_MAX_BYTES = 2 * 1024 * 1024;
+const APPLICATION_RETENTION_DAYS = 180;
+// Clé de chiffrement des CV, dérivée du secret du serveur (ou d'une clé dédiée). Attention : si ce secret change,
+// les CV déjà reçus ne peuvent plus être lus.
+const cvKey = crypto.createHash('sha256').update(`cv-v1:${process.env.CV_ENCRYPTION_KEY || jwtSecret}`).digest();
+
+function encryptCv(buffer) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', cvKey, iv);
+  const data = Buffer.concat([cipher.update(buffer), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]);
+}
+function decryptCv(stored) {
+  const raw = Buffer.from(stored);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', cvKey, raw.subarray(0, 12));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
+}
+
+// CV envoyé par le formulaire : { name, dataUrl } en PDF de 2 Mo au plus. Renvoie { cv } ou { error }.
+function readCv(value, required) {
+  if (!value || !value.dataUrl) return required ? { error: 'Joignez votre CV en PDF.' } : { cv: null };
+  const match = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(value.dataUrl));
+  if (!match) return { error: 'Le CV doit être un fichier PDF.' };
+  const buffer = Buffer.from(match[1], 'base64');
+  if (buffer.length > CV_MAX_BYTES) return { error: 'Le CV dépasse 2 Mo. Enregistrez-le en PDF plus léger.' };
+  if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') return { error: 'Le fichier joint n’est pas un PDF valide.' };
+  const name = (clean(value.name) || 'CV.pdf').replace(/[^\w.\-() àâäéèêëîïôöùûüçÀÂÉÈÊÎÔÛÇ]+/g, '_').slice(0, 120);
+  return { cv: { name: /\.pdf$/i.test(name) ? name : `${name}.pdf`, buffer } };
+}
+
+// Champs communs d'une candidature (candidat ou recommandation). Renvoie { values } ou { error }.
+function readApplicant(body) {
+  const fullName = clean(body.full_name).replace(/\s+/g, ' ').slice(0, 120);
+  const email = clean(body.email).toLowerCase().slice(0, 160);
+  const phone = clean(body.phone).replace(/[^\d+ ]/g, '').slice(0, 30);
+  if (fullName.length < 3) return { error: 'Indiquez le nom complet.' };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Adresse e-mail invalide.' };
+  if (phone && phone.replace(/\D/g, '').length < 9) return { error: 'Numéro de téléphone invalide.' };
+  if (body.consent !== true) return { error: 'L’accord pour transmettre le CV à l’entreprise est obligatoire.' };
+  return { values: { fullName, email, phone } };
+}
+
+// Offre ouverte aux candidatures sur le site : offre d'emploi en ligne, date limite non dépassée, entreprise partenaire active.
+async function applicableOffer(id) {
+  if (!/^\d+$/.test(String(id))) return null;
+  const result = await pool.query(
+    `SELECT a.id, a.title, a.organization_id, o.name AS organization
+     FROM announcements a JOIN organizations o ON o.id = a.organization_id
+     WHERE a.id = $1 AND a.category = 'Offre d’emploi' AND a.filled_at IS NULL
+       AND (a.deadline IS NULL OR a.deadline >= ${TODAY_KINSHASA_SQL})
+       AND o.applications_enabled AND o.account_status = 'active'`,
+    [id]
+  );
+  return result.rows[0] || null;
+}
+
+// Adresse du recruteur principal de l'entreprise (avis de nouvelle candidature).
+async function organizationContact(organizationId) {
+  const result = await pool.query(
+    `SELECT email, COALESCE(data->>'contact', '') AS contact FROM users
+     WHERE organization_id = $1 AND role = 'recruteur' AND account_status = 'active' AND email_verified_at IS NOT NULL
+     ORDER BY (organization_role = 'owner') DESC, id LIMIT 1`,
+    [organizationId]
+  );
+  return result.rows[0] || null;
+}
+
+async function notifyNewApplication(offer, applicantName, recommended) {
+  const recipient = await organizationContact(offer.organization_id);
+  if (!recipient) return;
+  await sendTransactionalEmail({
+    to: recipient.email,
+    replyTo: process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
+    subject: `${recommended ? 'Candidat recommandé' : 'Nouvelle candidature'} : ${offer.title}`.slice(0, 180),
+    text: [
+      `Bonjour${recipient.contact ? ` ${recipient.contact}` : ''},`,
+      '',
+      recommended
+        ? `Carrières RDC vous recommande ${applicantName} pour votre offre « ${offer.title} ».`
+        : `${applicantName} a postulé à votre offre « ${offer.title} » sur Carrières RDC.`,
+      '',
+      'Consultez la candidature et le CV dans votre espace recruteur :',
+      `${frontendUrl}/espace-recruteur#candidatures`,
+      `(connectez-vous avec l’adresse ${recipient.email})`,
+      '',
+      'L’équipe Carrières RDC',
+    ].join('\n'),
+  }).catch((error) => console.error('Avis de candidature non envoyé :', error.message));
+}
+
+// Limite par adresse IP (en mémoire) : 6 candidatures par heure, contre les envois automatiques.
+const applicationHits = new Map();
+function tooManyApplications(request) {
+  const ip = String(request.get('x-forwarded-for') || request.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const recent = (applicationHits.get(ip) || []).filter((at) => now - at < 60 * 60 * 1000);
+  if (recent.length >= 6) return true;
+  recent.push(now);
+  applicationHits.set(ip, recent);
+  if (applicationHits.size > 20000) applicationHits.clear();
+  return false;
+}
+
+// Candidature d'un visiteur, sans compte.
+app.post('/api/announcements/:id/applications', safe(async (request, response) => {
+  if (clean(request.body.website)) return response.status(201).json({ ok: true }); // champ piège rempli par les robots
+  const offer = await applicableOffer(request.params.id);
+  if (!offer) return response.status(404).json({ error: 'Cette offre n’accepte pas de candidature sur le site (ou elle est clôturée).' });
+  const { values, error } = readApplicant(request.body);
+  if (error) return response.status(400).json({ error });
+  if (!values.email) return response.status(400).json({ error: 'Indiquez votre adresse e-mail.' });
+  if (!values.phone) return response.status(400).json({ error: 'Indiquez votre numéro de téléphone.' });
+  const { cv, error: cvError } = readCv(request.body.cv, true);
+  if (cvError) return response.status(400).json({ error: cvError });
+  const message = clean(request.body.message).slice(0, 2000);
+  if (tooManyApplications(request)) return response.status(429).json({ error: 'Trop de candidatures envoyées depuis cette connexion. Réessayez dans une heure.' });
+  const created = await pool.query(
+    `INSERT INTO job_applications (announcement_id, organization_id, source, full_name, email, phone, message, cv_name, cv_size, cv)
+     VALUES ($1, $2, 'candidat', $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT DO NOTHING RETURNING id`,
+    [offer.id, offer.organization_id, values.fullName, values.email, values.phone, message, cv.name, cv.buffer.length, encryptCv(cv.buffer)]
+  );
+  if (!created.rows[0]) return response.status(409).json({ error: 'Vous avez déjà postulé à cette offre avec cette adresse e-mail.' });
+  // Compté comme un clic « Postuler » (canal « Candidature sur Carrières RDC ») dans les statistiques et le bilan.
+  bumpCounter(String(offer.id), 'applies', 1);
+  pendingEvents.push({ id: String(offer.id), kind: 'apply', source: EVENT_SOURCES.includes(request.query.source) ? request.query.source : 'site', channel: 'site', at: new Date().toISOString() });
+  response.status(201).json({ ok: true });
+  void notifyNewApplication(offer, values.fullName, false);
+  sendTransactionalEmail({
+    to: values.email,
+    replyTo: process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
+    subject: `Candidature envoyée : ${offer.title}`.slice(0, 180),
+    text: `Bonjour ${values.fullName},\n\nVotre candidature au poste « ${offer.title} » a bien été transmise à ${offer.organization}. C’est l’entreprise qui étudie les candidatures et qui contacte les candidats retenus.\n\nCarrières RDC ne vous demandera jamais d’argent pour un recrutement.\n\nBonne chance !\nL’équipe Carrières RDC\n${frontendUrl}`,
+  }).catch((mailError) => console.error('Confirmation de candidature non envoyée :', mailError.message));
+}));
+
+const RECRUITER_APPLICATION_COLUMNS = `j.id, j.announcement_id, a.title AS offer_title, j.source, j.full_name, j.email, j.phone, j.message,
+  j.recommendation, j.cv_name, j.cv_size, (j.cv IS NOT NULL) AS has_cv, j.status, j.recruiter_note, j.seen_at, j.updated_at, j.created_at`;
+
+// Espace recruteur : candidatures reçues (toutes ses offres, ou une seule avec ?offer=12).
+app.get('/api/recruiter/applications', requireRecruiter, safe(async (request, response) => {
+  const offerId = /^\d+$/.test(String(request.query.offer || '')) ? String(request.query.offer) : null;
+  const result = await pool.query(
+    `SELECT ${RECRUITER_APPLICATION_COLUMNS}
+     FROM job_applications j JOIN announcements a ON a.id = j.announcement_id
+     WHERE j.organization_id = $1 ${offerId ? 'AND j.announcement_id = $2' : ''}
+     ORDER BY j.created_at DESC LIMIT 1000`,
+    offerId ? [request.user.organization_id, offerId] : [request.user.organization_id]
+  );
+  response.json(result.rows);
+}));
+
+// CV d'une candidature, réservé à l'entreprise destinataire. La candidature est marquée comme vue.
+app.get('/api/recruiter/applications/:id/cv', requireRecruiter, safe(async (request, response) => {
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Candidature introuvable.' });
+  const result = await pool.query(
+    'UPDATE job_applications SET seen_at = COALESCE(seen_at, NOW()) WHERE id = $1 AND organization_id = $2 RETURNING cv, cv_name',
+    [request.params.id, request.user.organization_id]
+  );
+  const row = result.rows[0];
+  if (!row?.cv) return response.status(404).json({ error: 'CV introuvable.' });
+  let pdf;
+  try {
+    pdf = decryptCv(row.cv);
+  } catch {
+    return response.status(500).json({ error: 'Ce CV ne peut pas être ouvert. Contactez Carrières RDC.' });
+  }
+  response.set('Content-Type', 'application/pdf');
+  response.set('Cache-Control', 'private, no-store');
+  response.set('Content-Disposition', `attachment; filename="${encodeURIComponent(row.cv_name || 'CV.pdf')}"`);
+  response.send(pdf);
+}));
+
+// Statut, note interne ou « vue » d'une candidature.
+app.patch('/api/recruiter/applications/:id', requireRecruiter, safe(async (request, response) => {
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Candidature introuvable.' });
+  const status = request.body.status === undefined ? null : clean(request.body.status);
+  if (status !== null && !APPLICATION_STATUSES.includes(status)) return response.status(400).json({ error: 'Statut invalide.' });
+  const note = typeof request.body.note === 'string' ? request.body.note.trim().slice(0, 2000) : null;
+  const result = await pool.query(
+    `UPDATE job_applications j SET status = COALESCE($3, j.status), recruiter_note = COALESCE($4, j.recruiter_note),
+            seen_at = COALESCE(j.seen_at, NOW()), updated_at = CASE WHEN $3::text IS NULL AND $4::text IS NULL THEN j.updated_at ELSE NOW() END
+     FROM announcements a
+     WHERE j.id = $1 AND j.organization_id = $2 AND a.id = j.announcement_id
+     RETURNING ${RECRUITER_APPLICATION_COLUMNS}`,
+    [request.params.id, request.user.organization_id, status, note]
+  );
+  if (!result.rows[0]) return response.status(404).json({ error: 'Candidature introuvable.' });
+  response.json(result.rows[0]);
+}));
+
+// Administrateur : active ou coupe les candidatures sur le site pour une entreprise partenaire.
+app.patch('/api/admin/recruiters/:id/applications', requireAdmin, safe(async (request, response) => {
+  const recruiter = await recruiterOrganization(request.params.id);
+  if (!recruiter) return response.status(404).json({ error: 'Recruteur introuvable.' });
+  await pool.query('UPDATE organizations SET applications_enabled = $2 WHERE id = $1', [recruiter.id, Boolean(request.body?.enabled)]);
+  response.json(await recruiterOrganization(recruiter.id));
+  refreshPublicSite();
+}));
+
+// Administrateur : offres d'une entreprise et nombre de candidatures (chiffres seulement), avec la liste des
+// candidats que Carrières RDC a recommandés et leur avancement. Jamais les candidatures reçues elles-mêmes.
+app.get('/api/admin/recruiters/:id/applications', requireAdmin, safe(async (request, response) => {
+  const recruiter = await recruiterOrganization(request.params.id);
+  if (!recruiter) return response.status(404).json({ error: 'Recruteur introuvable.' });
+  const [offers, recommended] = await Promise.all([
+    pool.query(
+      `SELECT a.id, a.title, to_char(a.deadline, 'YYYY-MM-DD') AS deadline,
+              (a.filled_at IS NULL AND a.category = 'Offre d’emploi' AND (a.deadline IS NULL OR a.deadline >= ${TODAY_KINSHASA_SQL})) AS open,
+              COUNT(j.id)::int AS applications, COUNT(j.id) FILTER (WHERE j.source = 'carrieres')::int AS recommended
+       FROM announcements a LEFT JOIN job_applications j ON j.announcement_id = a.id
+       WHERE a.organization_id = $1 GROUP BY a.id ORDER BY a.created_at DESC`,
+      [recruiter.id]
+    ),
+    pool.query(
+      `SELECT j.id, j.announcement_id, a.title AS offer_title, j.full_name, j.status, (j.seen_at IS NOT NULL) AS seen, j.created_at
+       FROM job_applications j JOIN announcements a ON a.id = j.announcement_id
+       WHERE j.organization_id = $1 AND j.source = 'carrieres' ORDER BY j.created_at DESC`,
+      [recruiter.id]
+    ),
+  ]);
+  response.json({ offers: offers.rows, recommended: recommended.rows });
+}));
+
+// Administrateur : recommande un candidat de son réseau pour une offre (avec son accord).
+app.post('/api/admin/announcements/:id/recommendations', requireAdmin, safe(async (request, response) => {
+  const offer = await applicableOffer(request.params.id);
+  if (!offer) return response.status(404).json({ error: 'Offre introuvable, clôturée, ou candidatures sur le site non activées pour cette entreprise.' });
+  const { values, error } = readApplicant(request.body);
+  if (error) return response.status(400).json({ error });
+  if (!values.email && !values.phone) return response.status(400).json({ error: 'Indiquez au moins un e-mail ou un téléphone du candidat.' });
+  const recommendation = clean(request.body.recommendation).slice(0, 2000);
+  if (recommendation.length < 20) return response.status(400).json({ error: 'Expliquez en quelques mots pourquoi vous recommandez ce candidat (20 caractères au moins).' });
+  const { cv, error: cvError } = readCv(request.body.cv, true);
+  if (cvError) return response.status(400).json({ error: cvError });
+  const created = await pool.query(
+    `INSERT INTO job_applications (announcement_id, organization_id, source, full_name, email, phone, recommendation, cv_name, cv_size, cv)
+     VALUES ($1, $2, 'carrieres', $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT DO NOTHING RETURNING id, created_at`,
+    [offer.id, offer.organization_id, values.fullName, values.email, values.phone, recommendation, cv.name, cv.buffer.length, encryptCv(cv.buffer)]
+  );
+  if (!created.rows[0]) return response.status(409).json({ error: 'Ce candidat (même e-mail) est déjà dans les candidatures de cette offre.' });
+  response.status(201).json(created.rows[0]);
+  void notifyNewApplication(offer, values.fullName, true);
+}));
+
+// Tâche du matin : les candidatures sont effacées 6 mois après leur envoi (CV compris).
+async function purgeOldApplications() {
+  const result = await pool.query(`DELETE FROM job_applications WHERE created_at < NOW() - INTERVAL '${APPLICATION_RETENTION_DAYS} days'`);
+  return { applications_purged: result.rowCount || 0 };
+}
 
 // Administrateur : propositions en attente, puis celles traitées ces 30 derniers jours.
 app.get('/api/admin/submissions', requireAdmin, safe(async (_request, response) => {
@@ -2705,6 +3002,7 @@ app.post('/api/alerts/digest', (request, response, next) => {
   sendAlertDigests()
     .then(async (run) => ({ ...run, ...(await sendDueOfferReports().catch((error) => ({ reports_error: error.message }))) }))
     .then(async (run) => ({ ...run, ...(await sendExpiryReminders().catch((error) => ({ reminders_error: error.message }))) }))
+    .then(async (run) => ({ ...run, ...(await purgeOldApplications().catch((error) => ({ purge_error: error.message }))) }))
     .then((run) => { lastAlertRun = run; console.log('Alertes envoyées :', JSON.stringify(run)); })
     .catch((error) => { lastAlertRun = { error: error.message, finished_at: new Date().toISOString() }; console.error('Envoi des alertes interrompu :', error); })
     .finally(() => { alertRunInProgress = false; });
@@ -3439,7 +3737,7 @@ app.use((error, request, response, _next) => {
   response.status(500).json({ error: 'Erreur interne du serveur.' });
 });
 
-export { app, pool, initializeDatabase, flushCounters, sendExpiryReminders };
+export { app, pool, initializeDatabase, flushCounters, sendExpiryReminders, purgeOldApplications };
 
 if (process.env.NODE_ENV !== 'test') {
   app.listen(port, () => console.log(`API listening on port ${port}`));

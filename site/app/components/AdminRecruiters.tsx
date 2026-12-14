@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, BadgeCheck, Building2, CircleCheck, Copy, KeyRound, Link2, MailCheck, MailX, Send, Store, Trash2, TriangleAlert, UserPlus } from "lucide-react";
+import { Award, Ban, BadgeCheck, Building2, CircleCheck, Copy, Inbox, KeyRound, Link2, MailCheck, MailX, Send, Store, Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import AdminCompanyProfile from "./AdminCompanyProfile";
+import AdminRecommend from "./AdminRecommend";
 import { Recruiter, adminHeaders, apiRequest, formatDate } from "../lib/api";
 import { confirmDialog, copyDialog, promptDialog } from "./Dialogs";
 
@@ -25,6 +26,7 @@ export default function AdminRecruiters({
   const [error, setError] = useState("");
   const [access, setAccess] = useState<AccessLink | null>(null);
   const [editingPage, setEditingPage] = useState<Recruiter | null>(null);
+  const [recommending, setRecommending] = useState<Recruiter | null>(null);
 
   async function invite(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,6 +132,33 @@ export default function AdminRecruiters({
     }
   }
 
+  // Candidatures sur le site : les candidats postulent depuis l'offre, la candidature va dans l'espace recruteur.
+  async function toggleApplications(recruiter: Recruiter) {
+    const enabled = !recruiter.applications_enabled;
+    if (
+      enabled &&
+      !(await confirmDialog({
+        tone: "success",
+        title: `Candidatures sur le site pour ${recruiter.name} ?`,
+        message: "Ses offres d’emploi afficheront un formulaire « Postuler » (CV en PDF). Les candidatures iront dans son espace recruteur : vous ne verrez que leur nombre.",
+        confirmLabel: "Activer",
+      }))
+    )
+      return;
+    try {
+      const updated = await apiRequest<Recruiter>(`/admin/recruiters/${recruiter.id}/applications`, {
+        method: "PATCH",
+        headers: adminHeaders(),
+        body: JSON.stringify({ enabled }),
+      });
+      onChange(recruiters.map((entry) => (entry.id === recruiter.id ? updated : entry)));
+      void fetch("/api/revalidate", { method: "POST", headers: adminHeaders() }).catch(() => undefined);
+      notify({ type: "success", text: enabled ? "Candidatures sur le site activées." : "Candidatures sur le site désactivées." });
+    } catch (toggleError) {
+      notify({ type: "error", text: toggleError instanceof Error ? toggleError.message : "Modification impossible." });
+    }
+  }
+
   async function remove(recruiter: Recruiter) {
     if (!(await confirmDialog({ tone: "danger", title: `Supprimer l’espace de ${recruiter.name} ?`, message: "Le compte est effacé définitivement. Ses offres restent publiées, sans rattachement.", confirmLabel: "Supprimer l’espace" }))) return;
     try {
@@ -201,6 +230,7 @@ export default function AdminRecruiters({
                   <th className="adm-num">Clics « Postuler »</th>
                   <th>Vérification</th>
                   <th>Bilan auto</th>
+                  <th>Candidatures</th>
                   <th className="adm-actions-col">Actions</th>
                 </tr>
               </thead>
@@ -257,7 +287,36 @@ export default function AdminRecruiters({
                           {recruiter.auto_reports === false ? "Désactivé" : "Activé"}
                         </button>
                       </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`adm-toggle${recruiter.applications_enabled ? " is-on" : ""}`}
+                          onClick={() => void toggleApplications(recruiter)}
+                          title="Formulaire « Postuler » sur ses offres ; candidatures reçues dans son espace"
+                          aria-pressed={Boolean(recruiter.applications_enabled)}
+                        >
+                          <Inbox size={15} />
+                          {recruiter.applications_enabled ? "Sur le site" : "Désactivé"}
+                        </button>
+                        {Number(recruiter.applications || 0) > 0 && (
+                          <small className="adm-verify-note">
+                            {recruiter.applications} reçue{Number(recruiter.applications) > 1 ? "s" : ""}
+                            {Number(recruiter.recommended || 0) > 0
+                              ? ` · ${recruiter.recommended} recommandée${Number(recruiter.recommended) > 1 ? "s" : ""}`
+                              : ""}
+                          </small>
+                        )}
+                      </td>
                       <td className="adm-actions-col">
+                        <button
+                          type="button"
+                          className={`adm-icon-btn${recruiter.applications_enabled ? " is-accent" : ""}`}
+                          onClick={() => setRecommending(recruiter)}
+                          title="Candidatures (chiffres) et recommandation d’un candidat"
+                          aria-label={`Candidatures et recommandations pour ${recruiter.name}`}
+                        >
+                          <Award size={16} />
+                        </button>
                         <button
                           type="button"
                           className={`adm-icon-btn${recruiter.has_profile ? " is-accent" : ""}`}
@@ -314,6 +373,22 @@ export default function AdminRecruiters({
               </tbody>
             </table>
           </div>
+        )}
+        {recommending && (
+          <AdminRecommend
+            recruiter={recommending}
+            notify={notify}
+            onClose={() => setRecommending(null)}
+            onSent={() =>
+              onChange(
+                recruiters.map((entry) =>
+                  entry.id === recommending.id
+                    ? { ...entry, applications: Number(entry.applications || 0) + 1, recommended: Number(entry.recommended || 0) + 1 }
+                    : entry
+                )
+              )
+            }
+          />
         )}
         {editingPage && (
           <AdminCompanyProfile

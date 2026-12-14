@@ -25,6 +25,7 @@ import ReportOffer from "./ReportOffer";
 import SaveOffer from "./SaveOffer";
 import CompanyLogo from "./CompanyLogo";
 import OfferDescription from "./OfferDescription";
+import ApplyForm from "./ApplyForm";
 import { displayTitle } from "../lib/titles";
 import { citiesOf } from "../lib/cities";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
@@ -165,7 +166,8 @@ function jobPostingJsonLd(item: Announcement) {
       "@type": "Place",
       address: { "@type": "PostalAddress", addressLocality: locality, addressCountry: "CD" },
     })),
-    directApply: false,
+    // Candidature possible directement sur le site (offres des entreprises partenaires).
+    directApply: Boolean(item.on_site_apply),
   };
   if (item.deadline) data.validThrough = `${item.deadline}T23:59:59+01:00`;
   if (item.contract_type && EMPLOYMENT_TYPES[item.contract_type]) data.employmentType = EMPLOYMENT_TYPES[item.contract_type];
@@ -237,13 +239,15 @@ export default async function PublicationPage({ params, base }: PublicationProps
           ? { tone: "is-soon", text: `Dernier jour ${terms.actionPhrase}` }
           : { tone: remaining <= 7 ? "is-soon" : "is-open", text: `Plus que ${remaining} jour${remaining > 1 ? "s" : ""} ${terms.actionPhrase}` };
   const applyLabel = terms.action;
-  const canApply = !expired && Boolean(item.apply_contact);
+  // Entreprise partenaire : le candidat postule sur le site (formulaire, CV), sa candidature va dans l'espace recruteur.
+  const onSiteApply = isJob && !expired && Boolean(item.on_site_apply);
+  const canApply = !expired && (onSiteApply || Boolean(item.apply_contact));
   // Bouton « Postuler » du bandeau et de la barre mobile : lien de candidature ou messagerie directement,
   // sinon (adresse de dépôt…) il descend vers l'encadré « Postuler ».
-  const ctaProps = applyHref
+  const ctaProps = applyHref && !onSiteApply
     ? { href: applyHref, "data-apply": apply?.kind, ...(applyIsWeb ? { target: "_blank", rel: "noreferrer" } : {}) }
     : { href: "#postuler" };
-  const CtaIcon = ApplyIcon;
+  const CtaIcon = onSiteApply ? Send : ApplyIcon;
 
   return (
     <>
@@ -371,13 +375,17 @@ export default async function PublicationPage({ params, base }: PublicationProps
         <aside className="pub-aside">
           <section className="pub-offer-card pub-apply" id="postuler" aria-labelledby="apply-title">
             <h2 id="apply-title">{applyLabel}</h2>
-            <p className="pub-apply-sub">{terms.actionSub}</p>
+            <p className="pub-apply-sub">
+              {onSiteApply ? "Candidature directe, gratuite et sans compte : elle est envoyée à l’entreprise." : terms.actionSub}
+            </p>
             {countdown && (
               <p className={`pub-countdown ${countdown.tone}`}>
                 <Hourglass size={16} aria-hidden="true" /> {countdown.text}
               </p>
             )}
-            {canApply ? (
+            {onSiteApply ? (
+              <ApplyForm offerId={item.id!} company={decodeEntities(item.company)} />
+            ) : canApply ? (
               <>
                 <div className="pub-apply-contact">{item.apply_contact}</div>
                 {applyHref && (
