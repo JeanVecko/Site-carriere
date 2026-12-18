@@ -49,8 +49,15 @@ export default async function Home() {
   const byCity = citiesWithJobs(jobs).slice(0, 7);
   const cities = [...cityCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([city]) => city);
 
+  // Données structurées pour Google : l’organisation (nom et logo) et le site (nom affiché dans les résultats).
+  const structuredData = [
+    { "@context": "https://schema.org", "@type": "Organization", name: "Carrières RDC", url: SITE_URL, logo: `${SITE_URL}/og-logo.png`, email: "carrieresrdc@gmail.com" },
+    { "@context": "https://schema.org", "@type": "WebSite", name: "Carrières RDC", url: SITE_URL, inLanguage: "fr" },
+  ];
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <SplashScreen />
       <SiteHeader />
       <main className="home">
