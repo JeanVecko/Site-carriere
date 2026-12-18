@@ -27,7 +27,8 @@ import CompanyLogo from "./CompanyLogo";
 import OfferDescription from "./OfferDescription";
 import ApplyForm from "./ApplyForm";
 import { displayTitle } from "../lib/titles";
-import { citiesOf } from "../lib/cities";
+import { citiesOf, cityHref } from "../lib/cities";
+import { contractHref, CONTRACT_PAGES } from "../lib/contracts";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
 import {
   companyHref,
@@ -162,9 +163,13 @@ function jobPostingJsonLd(item: Announcement) {
       ...(item.company_slug ? { sameAs: `${SITE_URL}${companyHref(item.company_slug)}` } : {}),
     },
     // Une adresse par ville reconnue (« Kinshasa et Goma » → deux lieux) : Google classe l'offre dans chaque ville.
-    jobLocation: (citiesOf(item).length ? citiesOf(item).map((city) => city.name) : [decodeEntities(item.location)]).map((locality) => ({
+    // La province (addressRegion) aide Google à classer l’offre dans les recherches par région.
+    jobLocation: (citiesOf(item).length
+      ? citiesOf(item).map((city) => ({ addressLocality: city.name, addressRegion: city.province }))
+      : [{ addressLocality: decodeEntities(item.location) }]
+    ).map((address) => ({
       "@type": "Place",
-      address: { "@type": "PostalAddress", addressLocality: locality, addressCountry: "CD" },
+      address: { "@type": "PostalAddress", ...address, addressCountry: "CD" },
     })),
     // Candidature possible directement sur le site (offres des entreprises partenaires).
     directApply: Boolean(item.on_site_apply),
@@ -227,9 +232,20 @@ export default async function PublicationPage({ params, base }: PublicationProps
 
   // Page de l'entreprise (si sa fiche est publiée) : encadré « À propos de l'employeur ».
   const company = item.company_slug ? await fetchCompany(item.company_slug) : null;
+  // Offres similaires : même ville et même type de contrat d’abord, puis les plus récentes. Ces liens entre offres
+  // aident aussi Google à découvrir et explorer les autres pages du site.
+  const itemCities = new Set(citiesOf(item).map((city) => city.slug));
+  const relevance = (entry: Announcement) =>
+    (citiesOf(entry).some((city) => itemCities.has(city.slug)) ? 2 : 0) + (item.contract_type && entry.contract_type === item.contract_type ? 1 : 0);
   const similar = (await fetchAnnouncements())
     .filter((entry) => entry.category === item.category && String(entry.id) !== String(item.id) && !isExpired(entry))
-    .slice(0, 3);
+    .map((entry, index) => ({ entry, index, score: relevance(entry) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, 4)
+    .map(({ entry }) => entry);
+  // Pages « Offres d’emploi à Kinshasa » et « Offres de stage en RDC » de cette offre, pour les liens de la fiche.
+  const cityPage = isJob ? citiesOf(item)[0] : undefined;
+  const contractPage = isJob ? CONTRACT_PAGES.find((page) => page.type === item.contract_type) : undefined;
   const countdown =
     remaining === null
       ? null
@@ -291,12 +307,14 @@ export default async function PublicationPage({ params, base }: PublicationProps
               <ul className="oh2-facts oh3-facts">
                 {item.location && (
                   <li>
-                    <MapPin size={16} aria-hidden="true" /> {decodeEntities(item.location)}
+                    <MapPin size={16} aria-hidden="true" />{" "}
+                    {cityPage ? <Link className="oh3-fact-link" href={cityHref(cityPage.slug)}>{decodeEntities(item.location)}</Link> : decodeEntities(item.location)}
                   </li>
                 )}
                 {item.contract_type && (
                   <li>
-                    <BriefcaseBusiness size={16} aria-hidden="true" /> {item.contract_type}
+                    <BriefcaseBusiness size={16} aria-hidden="true" />{" "}
+                    {contractPage ? <Link className="oh3-fact-link" href={contractHref(contractPage.slug)}>{item.contract_type}</Link> : item.contract_type}
                   </li>
                 )}
                 {item.salary && (
@@ -484,6 +502,12 @@ export default async function PublicationPage({ params, base }: PublicationProps
               <OfferRow key={String(entry.id)} item={entry} />
             ))}
           </ul>
+          {(cityPage || contractPage) && (
+            <p className="pub-similar-more">
+              {cityPage && <Link href={cityHref(cityPage.slug)}>Toutes les offres d’emploi à {cityPage.name}</Link>}
+              {contractPage && <Link href={contractHref(contractPage.slug)}>{contractPage.heading}</Link>}
+            </p>
+          )}
         </section>
       )}
 

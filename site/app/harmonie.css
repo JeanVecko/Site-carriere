@@ -507,3 +507,11 @@ html:not([data-theme="dark"]) .oh3 .oh3-panel .pub-save-button:hover { backgroun
 @media (max-width: 620px) {
   html:not([data-theme="dark"]) .oh3 .oh3-panel { background: transparent; border: 0; box-shadow: none; }
 }
+
+/* Fiche d'offre : la ville et le contrat mènent aux pages « Offres d'emploi à Kinshasa », « Offres de stage en RDC »… */
+:root .oh3 .oh3-facts a.oh3-fact-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+:root .oh3 .oh3-facts a.oh3-fact-link:hover { text-decoration-style: solid; }
+.pub-similar-more { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 0; font-size: .95rem; }
+.pub-similar-more a { color: var(--pub-navy); font-weight: 600; }
+.pub-similar-more a::after { content: " →"; }
+html[data-theme="dark"] .pub-similar-more a { color: var(--pub-gold-2); }
