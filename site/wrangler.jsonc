@@ -28,6 +28,8 @@
     { "binding": "NEXT_TAG_CACHE_D1", "database_name": "carrieres-rdc-cache", "database_id": "278d3549-0222-4abc-95ac-6f3d53e1fc71" }
   ],
   // Chaque matin à 6 h UTC (7 h à Kinshasa), comme l'ancienne tâche de Vercel.
-  "triggers": { "crons": ["0 6 * * *"] },
+  // Toutes les 10 minutes : simple appel à /api/health pour que l'API (Render, formule gratuite, qui s'endort
+  // après 15 minutes sans visite) reste éveillée. Cet appel ne touche pas la base de données.
+  "triggers": { "crons": ["0 6 * * *", "*/10 * * * *"] },
   "observability": { "enabled": true }
 }

@@ -1,8 +1,11 @@
 /* Service worker de Carrières RDC (application installable).
    - Fichiers du site (scripts, styles, icônes, polices) : gardés sur le téléphone, ouverture rapide.
-   - Pages et offres : toujours chargées en ligne d'abord ; la dernière version consultée sert hors connexion.
+   - Pages et offres : chargées en ligne d'abord ; si le réseau tarde plus de 5 s (connexion lente) ou si le
+     serveur répond en erreur, la dernière version consultée est affichée tout de suite et la page à jour est
+     gardée pour la visite suivante. Hors connexion, la dernière version consultée sert aussi.
    - Administration, espace recruteur et envois (formulaires, statistiques) : jamais mis en cache. */
-const VERSION = "v3";
+const VERSION = "v4";
+const NETWORK_WAIT_MS = 5000;
 const STATIC_CACHE = `carrieres-static-${VERSION}`;
 const PAGES_CACHE = `carrieres-pages-${VERSION}`;
 const API_CACHE = `carrieres-api-${VERSION}`;
@@ -41,20 +44,29 @@ async function cacheFirst(request) {
   }
 }
 
-async function networkFirst(request, cacheName, max) {
-  try {
-    const response = await fetch(request);
+async function networkFirst(event, cacheName, max) {
+  const { request } = event;
+  const network = fetch(request).then(async (response) => {
     if (response.ok) {
       const cache = await caches.open(cacheName);
       await cache.put(request, response.clone());
       trim(cacheName, max);
     }
     return response;
-  } catch (error) {
-    const cached = await caches.match(request, { ignoreVary: true });
-    if (cached) return cached;
-    throw error;
-  }
+  });
+  event.waitUntil(network.catch(() => undefined)); // la mise à jour continue même si la copie est montrée avant
+  const fromCache = () => caches.match(request, { ignoreVary: true });
+
+  // Premier arrivé : la réponse du réseau, ou le délai d'attente (réseau lent).
+  const early = await Promise.race([
+    network.catch(() => null),
+    new Promise((resolve) => setTimeout(() => resolve(undefined), NETWORK_WAIT_MS)),
+  ]);
+  if (early && early.status < 500) return early;
+  const cached = await fromCache();
+  if (cached) return cached; // réseau lent, coupé ou serveur en erreur : dernière version gardée
+  if (early) return early; // erreur du serveur sans copie : la page d'erreur propose de réessayer
+  return network; // aucune copie : on attend le réseau (ou l'erreur hors connexion)
 }
 
 self.addEventListener("fetch", (event) => {
@@ -65,7 +77,7 @@ self.addEventListener("fetch", (event) => {
   // API publique (Render) : offres et images, en ligne d'abord ; jamais l'admin ni l'espace recruteur.
   if (url.hostname === API_HOST) {
     if (/^\/api\/announcements(\/\d+(\/(cover|media\/\d+))?)?$/.test(url.pathname)) {
-      event.respondWith(networkFirst(request, API_CACHE, 120));
+      event.respondWith(networkFirst(event, API_CACHE, 120));
     }
     return;
   }
@@ -87,12 +99,12 @@ self.addEventListener("fetch", (event) => {
   // Pages (et leurs données de navigation) : en ligne d'abord, dernière version gardée pour le hors-ligne.
   if (request.mode === "navigate") {
     event.respondWith(
-      networkFirst(request, PAGES_CACHE, 40).catch(async () => (await caches.match(OFFLINE_URL, { ignoreVary: true, ignoreSearch: true })) || Response.error())
+      networkFirst(event, PAGES_CACHE, 40).catch(async () => (await caches.match(OFFLINE_URL, { ignoreVary: true, ignoreSearch: true })) || Response.error())
     );
     return;
   }
   // Données de navigation de Next.js : toujours avec « ?_rsc= » (adresse distincte de la page HTML).
   if (url.searchParams.has("_rsc")) {
-    event.respondWith(networkFirst(request, PAGES_CACHE, 40));
+    event.respondWith(networkFirst(event, PAGES_CACHE, 40));
   }
 });

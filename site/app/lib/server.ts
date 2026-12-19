@@ -23,54 +23,56 @@ export const SITE_URL = (
 // 12 h est seulement un délai de secours.
 const REVALIDATE_SECONDS = 43200;
 
+// Lecture d'une donnée publique de l'API, en distinguant « n'existe pas » (404 : null) de « API muette ».
+// L'API (Render) peut être lente à se réveiller : un deuxième essai est fait après une courte pause, avec une
+// adresse légèrement différente pour ne pas relire une réponse en erreur gardée en cache. Si l'API reste muette,
+// une erreur est levée : Next.js garde alors la dernière version de la page au lieu d'afficher « Page introuvable »
+// ou une liste vide pendant 12 h (et, pour une page jamais préparée, la page d'erreur propose de réessayer).
+// Pendant la construction du site seulement, on se contente de la valeur de secours (la construction n'échoue pas).
+const IS_BUILD = process.env.NEXT_PHASE === "phase-production-build";
+
+async function readApi<T>(path: string, fallback: T | null): Promise<T | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const url = attempt === 0 ? `${API_BASE}${path}` : `${API_BASE}${path}${path.includes("?") ? "&" : "?"}essai=2`;
+      const response = await fetch(url, {
+        next: { revalidate: REVALIDATE_SECONDS },
+        signal: AbortSignal.timeout(attempt === 0 ? 20000 : 30000),
+      });
+      if (response.status === 404) return null;
+      if (response.ok) return (await response.json()) as T;
+    } catch {
+      // délai dépassé ou réseau coupé : nouvel essai
+    }
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  if (IS_BUILD) return fallback;
+  throw new Error(`API Carrières RDC indisponible (${path})`);
+}
+
 // Une publication par son adresse (comptable-senior), son numéro (12) ou l'ancien format (12-comptable-senior).
 export const fetchAnnouncement = cache(async (key: string): Promise<Announcement | null> => {
   if (!/^[a-z0-9-]{1,120}$/.test(key)) return null;
-  const load = async (value: string) => {
-    const response = await fetch(`${API_BASE}/announcements/${value}`, { next: { revalidate: REVALIDATE_SECONDS } });
-    return response.ok ? ((await response.json()) as Announcement) : null;
-  };
-  try {
-    // Ancien format (12-titre) : par le numéro si l'adresse complète n'est pas reconnue.
-    const legacy = /^(\d+)-/.exec(key);
-    return (await load(key)) || (legacy ? await load(legacy[1]) : null);
-  } catch {
-    return null;
-  }
+  const load = (value: string) => readApi<Announcement>(`/announcements/${value}`, null);
+  // Ancien format (12-titre) : par le numéro si l'adresse complète n'est pas reconnue.
+  const legacy = /^(\d+)-/.exec(key);
+  return (await load(key)) || (legacy ? await load(legacy[1]) : null);
 });
 
 // Liste publique (optionnellement d'une seule catégorie), mise en cache côté serveur.
 export async function fetchAnnouncements(category?: string): Promise<Announcement[]> {
-  try {
-    const query = category ? `?category=${encodeURIComponent(category)}` : "";
-    const response = await fetch(`${API_BASE}/announcements${query}`, {
-      next: { revalidate: REVALIDATE_SECONDS },
-    });
-    if (!response.ok) return [];
-    return (await response.json()) as Announcement[];
-  } catch {
-    return [];
-  }
+  const query = category ? `?category=${encodeURIComponent(category)}` : "";
+  return (await readApi<Announcement[]>(`/announcements${query}`, [])) ?? [];
 }
 
 // Entreprises qui ont une page publique (annuaire), et la page d'une entreprise.
 export async function fetchCompanies(): Promise<CompanySummary[]> {
-  try {
-    const response = await fetch(`${API_BASE}/companies`, { next: { revalidate: REVALIDATE_SECONDS } });
-    return response.ok ? ((await response.json()) as CompanySummary[]) : [];
-  } catch {
-    return [];
-  }
+  return (await readApi<CompanySummary[]>("/companies", [])) ?? [];
 }
 
 export const fetchCompany = cache(async (slug: string): Promise<Company | null> => {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  try {
-    const response = await fetch(`${API_BASE}/companies/${slug}`, { next: { revalidate: REVALIDATE_SECONDS } });
-    return response.ok ? ((await response.json()) as Company) : null;
-  } catch {
-    return null;
-  }
+  return readApi<Company>(`/companies/${slug}`, null);
 });
 
 // Conseils carrière publiés (liste sans le texte) et un article complet.
