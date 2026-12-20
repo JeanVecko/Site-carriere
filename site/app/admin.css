@@ -25,6 +25,9 @@
 .adm-breadcrumb { color: var(--adm-muted); font-size: 12px; margin: 0 0 4px; }
 .adm-topbar h1 { color: var(--adm-text); font-family: 'Space Grotesk', sans-serif; font-size: 26px; letter-spacing: -.4px; margin: 0; }
 .adm-topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-build { color: #6b7a93; font-size: 12.5px; margin: 4px 0 0; }
+.adm-build + .adm-build { margin-top: 2px; }
+.adm-build-warn { color: #b45309; font-weight: 700; }
 
 /* Boutons */
 .adm-btn { align-items: center; border: 1px solid transparent; border-radius: 8px; cursor: pointer; display: inline-flex; font: inherit; font-size: 14px; font-weight: 600; gap: 7px; justify-content: center; padding: 9px 15px; text-decoration: none; transition: background .15s, border-color .15s, box-shadow .15s; }

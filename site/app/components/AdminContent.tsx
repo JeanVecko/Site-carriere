@@ -177,6 +177,24 @@ function setToken(token: string | null) {
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
+// Hébergement : dates fixes. Après chaque renouvellement du domaine (Hostinger), mettre à jour DOMAIN_EXPIRES.
+const HOSTING_LABEL = "Hébergement lancé le 8 novembre 2026 · Cloudflare depuis le 7 décembre 2026";
+const DOMAIN_EXPIRES = "2027-11-08";
+const DOMAIN_EXPIRES_LABEL = "8 novembre 2027";
+// Moins de 60 jours avant l’expiration : rappel en orange (calculé au chargement de l’admin, qui ne s’affiche que dans le navigateur).
+const DOMAIN_SOON = typeof window !== "undefined" && Date.parse(DOMAIN_EXPIRES) - Date.now() < 60 * 24 * 3600 * 1000;
+
+// Date de la dernière mise en ligne (construction du site), à l'heure de Kinshasa.
+const BUILD_COMMIT = process.env.NEXT_PUBLIC_BUILD_COMMIT || "";
+const BUILD_LABEL = (() => {
+  const value = process.env.NEXT_PUBLIC_BUILD_TIME;
+  if (!value) return "";
+  const date = new Date(value);
+  const day = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Kinshasa", day: "numeric", month: "long", year: "numeric" }).format(date);
+  const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Kinshasa", hour: "2-digit", minute: "2-digit" }).format(date).replace(":", " h ");
+  return `${day} à ${time}`;
+})();
+
 export default function AdminContent() {
   const token = useSyncExternalStore(subscribeToken, readToken, () => null);
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -588,6 +606,15 @@ function Dashboard() {
           <div>
             <p className="adm-breadcrumb">Administration / {editing ? "Offres publiées" : current.label}</p>
             <h1>{heading}</h1>
+            <p className="adm-build">
+              {HOSTING_LABEL} ·{" "}
+              <span className={DOMAIN_SOON ? "adm-build-warn" : undefined}>Domaine à renouveler avant le {DOMAIN_EXPIRES_LABEL}</span>
+            </p>
+            {BUILD_LABEL && (
+              <p className="adm-build" title={BUILD_COMMIT ? `Version ${BUILD_COMMIT}` : undefined}>
+                Dernière mise en ligne du site : {BUILD_LABEL}
+              </p>
+            )}
           </div>
           <div className="adm-topbar-actions">
             <button type="button" className="adm-btn adm-btn-ghost" onClick={() => void loadAll()} disabled={loading}>
