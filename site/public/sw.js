@@ -4,7 +4,7 @@
      serveur répond en erreur, la dernière version consultée est affichée tout de suite et la page à jour est
      gardée pour la visite suivante. Hors connexion, la dernière version consultée sert aussi.
    - Administration, espace recruteur et envois (formulaires, statistiques) : jamais mis en cache. */
-const VERSION = "v4";
+const VERSION = "v5";
 const NETWORK_WAIT_MS = 5000;
 const STATIC_CACHE = `carrieres-static-${VERSION}`;
 const PAGES_CACHE = `carrieres-pages-${VERSION}`;
@@ -103,8 +103,6 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  // Données de navigation de Next.js : toujours avec « ?_rsc= » (adresse distincte de la page HTML).
-  if (url.searchParams.has("_rsc")) {
-    event.respondWith(networkFirst(event, PAGES_CACHE, 40));
-  }
+  // Données de navigation de Next.js (« ?_rsc= ») : jamais gardées sur le téléphone. Une copie venant d'une version
+  // précédente du site fait planter la page ; sans réseau, Next.js recharge simplement la page entière.
 });
