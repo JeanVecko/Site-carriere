@@ -3,13 +3,14 @@
 
 import { CONTACT_EMAIL, CONTACT_PHONE } from "./api";
 
-export type Occasion = "semaine" | "weekend" | "mois" | "annee" | "noel" | "independance" | "libre";
+export type Occasion = "semaine" | "weekend" | "dimanche" | "mois" | "annee" | "noel" | "independance" | "libre";
 export type GreetingFormat = "square" | "portrait" | "story" | "wide";
 export type GreetingStyle = "affiche" | "navy" | "gold" | "light";
 
 export const OCCASIONS: Array<{ id: Occasion; label: string }> = [
   { id: "semaine", label: "Début de semaine" },
   { id: "weekend", label: "Week-end" },
+  { id: "dimanche", label: "Dimanche" },
   { id: "mois", label: "Nouveau mois" },
   { id: "annee", label: "Nouvelle année" },
   { id: "noel", label: "Noël" },
@@ -67,7 +68,8 @@ export function suggestOccasion(date: Date): Occasion {
   if (month === 5 && day === 30) return "independance";
   if (day === 1) return "mois";
   if (date.getDay() === 1) return "semaine";
-  if ([5, 6, 0].includes(date.getDay())) return "weekend";
+  if (date.getDay() === 0) return "dimanche";
+  if ([5, 6].includes(date.getDay())) return "weekend";
   return "semaine";
 }
 
@@ -82,6 +84,7 @@ export function upcomingDates(today = new Date()): Array<{ date: string; occasio
   const list = [
     { date: next((d) => d.getDay() === 1), occasion: "semaine" as Occasion },
     { date: next((d) => d.getDay() === 5), occasion: "weekend" as Occasion },
+    { date: next((d) => d.getDay() === 0), occasion: "dimanche" as Occasion },
     { date: next((d) => d.getDate() === 1), occasion: "mois" as Occasion },
     { date: next((d) => d.getDate() === 1 && d.getMonth() === 0), occasion: "annee" as Occasion },
     { date: next((d) => d.getDate() === 25 && d.getMonth() === 11), occasion: "noel" as Occasion },
@@ -122,6 +125,18 @@ export function greetingText(occasion: Occasion, date: Date): GreetingText {
           "Merci pour votre confiance cette semaine. Toute l’équipe Carrières RDC vous souhaite un excellent week-end !",
         ],
         caption: "Bon week-end à toute la communauté Carrières RDC ! 🌿\n\nProfitez-en pour préparer vos candidatures : les offres restent en ligne tout le week-end.",
+      };
+    case "dimanche":
+      return {
+        title: "Bon dimanche !",
+        eyebrow: longDate(date),
+        decor: "DIMANCHE",
+        messages: [
+          "Toute l’équipe Carrières RDC vous souhaite un bon dimanche, en famille et dans la paix.",
+          "Prenez le temps de vous reposer aujourd’hui : une nouvelle semaine pleine d’opportunités commence demain.",
+          "Un dimanche pour souffler, préparer vos candidatures et commencer la semaine avec confiance. Bon dimanche à tous !",
+        ],
+        caption: "Bon dimanche à toute la communauté Carrières RDC ! ☀️\n\nReposez-vous bien : de nouvelles offres vous attendent dès demain.",
       };
     case "mois":
       return {

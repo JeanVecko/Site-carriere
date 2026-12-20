@@ -52,6 +52,7 @@ export function daySuggestions(day: string): SocialSuggestion[] {
   else if (date === 1) occasion = "mois";
   else if (value.getDay() === 1) occasion = "semaine";
   else if (value.getDay() === 5) occasion = "weekend";
+  else if (value.getDay() === 0) occasion = "dimanche";
   if (occasion) items.push({ kind: "voeux", key: occasion, title: `Vœux · ${occasionLabel(occasion)}` });
   const theme: PromoTheme = suggestPromoTheme(value);
   items.push({ kind: "promo", key: theme, title: `Promotion · ${promoLabel(theme)}` });
