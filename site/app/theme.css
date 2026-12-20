@@ -812,6 +812,11 @@ html[data-theme="dark"] .pub-report-reason.is-active { background: #3d1717; bord
 
 /* ===== Offres préparées par les recruteurs (validation par l'administrateur) ===== */
 .rec-grid-single { grid-template-columns: minmax(0, 520px); }
+/* Espace recruteur : titre et bouton sur une ligne ; champs du mot de passe côte à côte. */
+.rec-card-row { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.rec-fields-row { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rec-btn-start { align-self: flex-start; }
+@media (max-width: 760px) { .rec-fields-row { grid-template-columns: 1fr; } }
 .rec-submissions-head { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 .rec-sub-form { border-top: 1px solid var(--pub-border); display: flex; flex-direction: column; gap: 14px; padding-top: 16px; }
 .rec-sub-row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }

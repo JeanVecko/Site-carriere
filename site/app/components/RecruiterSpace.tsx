@@ -11,6 +11,7 @@ import {
   UserCheck,
   Eye,
   FileBarChart,
+  Inbox,
   KeyRound,
   LogIn,
   LogOut,
@@ -234,7 +235,7 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
     <div className="rec-wrap">
       <div className="rec-head">
         <div>
-          <span className="rec-eyebrow">Espace recruteur</span>
+          <span className="rec-eyebrow">Bienvenue</span>
           <h2>{space.organization}</h2>
           <p className="rec-muted">
             Connecté{space.contact ? ` : ${space.contact}` : ""} ({space.email})
@@ -245,19 +246,32 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
         </button>
       </div>
 
-      <section className="rec-kpis" aria-label="Résultats de vos offres">
-        <div><BriefcaseBusiness size={20} /><strong>{online}</strong><span>offre{online > 1 ? "s" : ""} en ligne sur {space.offers.length}</span></div>
-        <div><Eye size={20} /><strong>{number(views)}</strong><span>consultations</span></div>
-        <div><MousePointerClick size={20} /><strong>{number(applies)}</strong><span>clics sur « Postuler »</span></div>
-        <div><Percent size={20} /><strong>{rate(views, applies)}</strong><span>des visiteurs ont cliqué</span></div>
-      </section>
+      {/* L'action principale d'abord : publier une offre. */}
+      <RecruiterSubmissions organization={space.organization} republishId={republishId} onRepublishOpened={clearRepublish} />
+
+      {/* Chiffres affichés seulement quand au moins une offre est rattachée à l'espace (sinon : quatre zéros). */}
+      {space.offers.length > 0 && (
+        <section className="rec-kpis" aria-label="Résultats de vos offres">
+          <div>
+            <BriefcaseBusiness size={20} />
+            <strong>{online}</strong>
+            <span>
+              {online > 1 ? "offres en ligne" : "offre en ligne"}
+              {online < space.offers.length ? ` sur ${space.offers.length}` : ""}
+            </span>
+          </div>
+          <div><Eye size={20} /><strong>{number(views)}</strong><span>consultations</span></div>
+          <div><MousePointerClick size={20} /><strong>{number(applies)}</strong><span>clics sur « Postuler »</span></div>
+          <div><Percent size={20} /><strong>{rate(views, applies)}</strong><span>des visiteurs ont cliqué</span></div>
+        </section>
+      )}
 
       <section className="rec-card rec-flush">
         <h2 className="rec-card-title">Vos offres</h2>
         {space.offers.length === 0 ? (
           <p className="rec-muted rec-pad">
-            Aucune offre n’est encore rattachée à votre espace. Dès que nous publierons une offre pour vous, elle apparaîtra
-            ici avec ses statistiques.
+            Vous n’avez pas encore d’offre en ligne. Publiez votre première offre avec le bouton « Préparer une offre »
+            ci-dessus : vous suivrez ici ses consultations et les clics sur « Postuler ».
           </p>
         ) : (
           <div className="rec-table-wrap">
@@ -347,20 +361,15 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
         )}
       </section>
 
-      <RecruiterApplications
-        enabled={Boolean(space.applications_enabled)}
-        organization={space.organization}
-        offers={space.offers}
-        onChange={() => void load()}
-      />
+      {space.applications_enabled ? (
+        <RecruiterApplications enabled organization={space.organization} offers={space.offers} onChange={() => void load()} />
+      ) : (
+        <ApplicationsActivation organization={space.organization} email={space.email} contact={space.contact} />
+      )}
 
       <RecruiterCompanyPage />
 
-      <RecruiterSubmissions organization={space.organization} republishId={republishId} onRepublishOpened={clearRepublish} />
-
-      <div className="rec-grid rec-grid-single">
-        <PasswordForm />
-      </div>
+      <PasswordForm />
 
       {extending && (
         <ExtensionRequest
@@ -527,6 +536,72 @@ function FeaturedRequest({ offer, onClose, onSent }: { offer: Offer; onClose: ()
   );
 }
 
+/**
+ * Réception des candidatures pas encore activée : un bouton envoie la demande à l'administrateur
+ * (message enregistré dans l'admin et alerte e-mail, comme le formulaire de contact du site).
+ */
+function ApplicationsActivation({ organization, email, contact }: { organization: string; email: string; contact: string }) {
+  const storageKey = `carrieres-candidatures-demande:${email}`;
+  const [state, setState] = useState<{ status: "idle" | "pending" | "ok" | "error"; text: string }>({ status: "idle", text: "" });
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(storageKey)) {
+        const timer = window.setTimeout(() => setState({ status: "ok", text: "Demande envoyée : nous activons la réception des candidatures et vous prévenons par e-mail." }), 0);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // stockage indisponible
+    }
+  }, [storageKey]);
+
+  async function request() {
+    setState({ status: "pending", text: "" });
+    try {
+      await apiRequest("/messages", {
+        method: "POST",
+        body: JSON.stringify({
+          name: `${organization} (espace recruteur)`,
+          email,
+          subject: `Activer la réception des candidatures — ${organization}`,
+          message: `${contact || organization} demande l’activation de la réception des candidatures sur le site pour ${organization}, depuis son espace recruteur.`,
+        }),
+      });
+      try {
+        localStorage.setItem(storageKey, String(Date.now()));
+      } catch {
+        // stockage indisponible
+      }
+      setState({ status: "ok", text: "Demande envoyée : nous activons la réception des candidatures et vous prévenons par e-mail." });
+    } catch (requestError) {
+      setState({ status: "error", text: requestError instanceof Error ? requestError.message : "Envoi impossible, réessayez dans un instant." });
+    }
+  }
+
+  return (
+    <section className="rec-card" id="candidatures">
+      <div className="rec-card-row">
+        <h2 className="rec-card-title">
+          <Inbox size={18} /> Candidatures
+        </h2>
+        {state.status !== "ok" && (
+          <button type="button" className="pub-btn pub-btn-navy" onClick={() => void request()} disabled={state.status === "pending"}>
+            {state.status === "pending" ? "Envoi…" : "Activer la réception des candidatures"}
+          </button>
+        )}
+      </div>
+      <p className="rec-muted">
+        Recevez les candidatures directement ici : les candidats postulent sur la page de votre offre, avec leur CV, et vous
+        les triez dans votre espace (présélection, entretien, notes).
+      </p>
+      {state.text && (
+        <p className={state.status === "ok" ? "rec-success" : "rec-alert"} role="status">
+          {state.status === "ok" ? <CircleCheck size={16} /> : <TriangleAlert size={16} />} {state.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function PasswordForm() {
   const [state, setState] = useState<{ status: "idle" | "pending" | "ok" | "error"; text: string }>({ status: "idle", text: "" });
 
@@ -557,6 +632,7 @@ function PasswordForm() {
       <h2 className="rec-card-title">
         <KeyRound size={18} /> Changer mon mot de passe
       </h2>
+      <div className="rec-fields-row">
       <label className="rec-field">
         <span>Mot de passe actuel</span>
         <input name="current" type="password" required autoComplete="current-password" />
@@ -569,12 +645,13 @@ function PasswordForm() {
         <span>Confirmer le nouveau mot de passe</span>
         <input name="confirm" type="password" required minLength={8} autoComplete="new-password" />
       </label>
+      </div>
       {state.text && (
         <p className={state.status === "ok" ? "rec-success" : "rec-alert"} role="status">
           {state.status === "ok" ? <CircleCheck size={16} /> : <TriangleAlert size={16} />} {state.text}
         </p>
       )}
-      <button className="pub-btn pub-btn-outline" type="submit" disabled={state.status === "pending"}>
+      <button className="pub-btn pub-btn-outline rec-btn-start" type="submit" disabled={state.status === "pending"}>
         {state.status === "pending" ? "Enregistrement…" : "Enregistrer"}
       </button>
     </form>
