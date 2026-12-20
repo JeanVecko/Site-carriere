@@ -62,7 +62,7 @@ export default function AdminGreetings({
   const [link, setLink] = useState("");
   const [caption, setCaption] = useState(base.caption);
   const [format, setFormat] = useState<GreetingFormat>("square");
-  const [style, setStyle] = useState<GreetingStyle>("navy");
+  const [style, setStyle] = useState<GreetingStyle>("affiche");
   const [showStat, setShowStat] = useState(openOffers > 0);
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [loading, setLoading] = useState(false);

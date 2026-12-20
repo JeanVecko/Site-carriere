@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import { API_BASE } from "../../lib/api";
 import { GREETING_FORMATS, GreetingFormat, GreetingStyle } from "../../lib/greetings";
-import { logoDataUrl, siteFonts } from "../../lib/ogAssets";
+import { logoDataUrl, posterFonts, siteFonts } from "../../lib/ogAssets";
+import { posterLayout } from "./poster";
 
 // Affiche de vœux ou de promotion aux couleurs de Carrières RDC (admin → Souhaits). Réservée à l'administrateur : le texte est
 // libre, une adresse publique permettrait à n'importe qui de fabriquer une affiche « officielle ».
@@ -9,7 +10,7 @@ const NAVY = "#092d63";
 const NAVY_2 = "#0f3d80";
 const GOLD = "#d9a400";
 
-const PALETTES: Record<GreetingStyle, { background: string; text: string; accent: string; soft: string; pillText: string; decor: string; ring: string; logoBg: string }> = {
+const PALETTES: Record<Exclude<GreetingStyle, "affiche">, { background: string; text: string; accent: string; soft: string; pillText: string; decor: string; ring: string; logoBg: string }> = {
   navy: { background: `linear-gradient(150deg, ${NAVY} 0%, ${NAVY} 55%, ${NAVY_2} 100%)`, text: "#ffffff", accent: GOLD, soft: "#d6e0f0", pillText: NAVY, decor: "rgba(255,255,255,0.05)", ring: "rgba(255,255,255,0.06)", logoBg: "#ffffff" },
   gold: { background: "linear-gradient(150deg, #e6b31e 0%, #d9a400 55%, #c18f00 100%)", text: NAVY, accent: "#ffffff", soft: "#1d3355", pillText: GOLD, decor: "rgba(9,45,99,0.07)", ring: "rgba(255,255,255,0.35)", logoBg: "#ffffff" },
   light: { background: "linear-gradient(150deg, #ffffff 0%, #f7f3e8 100%)", text: NAVY, accent: GOLD, soft: "#4a5872", pillText: NAVY, decor: "rgba(9,45,99,0.05)", ring: "rgba(217,164,0,0.25)", logoBg: "#ffffff" },
@@ -40,8 +41,8 @@ function clean(value: unknown, max: number): string {
 export async function POST(request: Request) {
   if (!(await isAdmin(request.headers.get("authorization")))) return Response.json({ error: "Accès refusé." }, { status: 403 });
   const body = await request.json().catch(() => ({}));
-  const format: GreetingFormat = ["square", "story", "wide"].includes(body.format) ? body.format : "square";
-  const style: GreetingStyle = ["navy", "gold", "light"].includes(body.style) ? body.style : "navy";
+  const format: GreetingFormat = ["square", "portrait", "story", "wide"].includes(body.format) ? body.format : "square";
+  const style: GreetingStyle = ["affiche", "navy", "gold", "light"].includes(body.style) ? body.style : "navy";
   const title = clean(body.title, 60) || "Bonne semaine !";
   const eyebrow = clean(body.eyebrow, 50);
   const message = clean(body.message, 280);
@@ -54,8 +55,16 @@ export async function POST(request: Request) {
   const rawUrl = clean(body.url, 60).toLowerCase();
   const url = /^www\.carrieresrdc\.com(\/[a-z0-9-]+)?$/.test(rawUrl) ? rawUrl : "www.carrieresrdc.com";
 
-  const [logo, fonts] = await Promise.all([logoDataUrl(), siteFonts()]);
+  const [logo, fonts, titleFonts] = await Promise.all([logoDataUrl(), siteFonts(), style === "affiche" ? posterFonts() : Promise.resolve([])]);
   const { width, height } = GREETING_FORMATS.find((entry) => entry.id === format)!;
+  if (style === "affiche") {
+    return new ImageResponse(posterLayout({ format, width, title, eyebrow, message, decor, stat, statLabel, points, cta, url, logo, bodyFont: fonts.length ? "Jakarta" : "sans-serif", titleFont: titleFonts.length ? "Grotesk" : fonts.length ? "Jakarta" : "sans-serif" }), {
+      width,
+      height,
+      fonts: [...fonts, ...titleFonts],
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   const story = format === "story";
   const wide = format === "wide";
   const p = PALETTES[style];

@@ -4,8 +4,8 @@
 import { CONTACT_EMAIL, CONTACT_PHONE } from "./api";
 
 export type Occasion = "semaine" | "weekend" | "mois" | "annee" | "noel" | "independance" | "libre";
-export type GreetingFormat = "square" | "story" | "wide";
-export type GreetingStyle = "navy" | "gold" | "light";
+export type GreetingFormat = "square" | "portrait" | "story" | "wide";
+export type GreetingStyle = "affiche" | "navy" | "gold" | "light";
 
 export const OCCASIONS: Array<{ id: Occasion; label: string }> = [
   { id: "semaine", label: "Début de semaine" },
@@ -19,11 +19,13 @@ export const OCCASIONS: Array<{ id: Occasion; label: string }> = [
 
 export const GREETING_FORMATS: Array<{ id: GreetingFormat; label: string; hint: string; width: number; height: number }> = [
   { id: "square", label: "Carré", hint: "Facebook, Instagram", width: 1080, height: 1080 },
+  { id: "portrait", label: "Portrait", hint: "Format des affiches : fil Facebook et Instagram", width: 1080, height: 1350 },
   { id: "story", label: "Vertical", hint: "Statut WhatsApp, TikTok", width: 1080, height: 1920 },
   { id: "wide", label: "Horizontal", hint: "LinkedIn, Facebook, écrans", width: 1920, height: 1080 },
 ];
 
 export const GREETING_STYLES: Array<{ id: GreetingStyle; label: string }> = [
+  { id: "affiche", label: "Affiche" },
   { id: "navy", label: "Bleu nuit" },
   { id: "gold", label: "Or" },
   { id: "light", label: "Clair" },
