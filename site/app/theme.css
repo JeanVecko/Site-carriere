@@ -817,6 +817,11 @@ html[data-theme="dark"] .pub-report-reason.is-active { background: #3d1717; bord
 .rec-fields-row { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rec-btn-start { align-self: flex-start; }
 @media (max-width: 760px) { .rec-fields-row { grid-template-columns: 1fr; } }
+/* Tableau de bord sans offre : cases grisées, phrase d'explication juste dessous. */
+.rec-kpis.is-empty { margin-bottom: 8px; }
+.rec-kpis.is-empty div { border-left-color: var(--pub-border); }
+.rec-kpis.is-empty strong, .rec-kpis.is-empty svg { color: var(--pub-muted); }
+.rec-kpis-hint { margin: 0 0 18px; }
 .rec-submissions-head { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 .rec-sub-form { border-top: 1px solid var(--pub-border); display: flex; flex-direction: column; gap: 14px; padding-top: 16px; }
 .rec-sub-row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }

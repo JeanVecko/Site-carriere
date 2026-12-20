@@ -230,6 +230,7 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
   const views = space.offers.reduce((total, offer) => total + Number(offer.views || 0), 0);
   const applies = space.offers.reduce((total, offer) => total + Number(offer.apply_clicks || 0), 0);
   const online = space.offers.filter((offer) => !offer.hidden).length;
+  const empty = space.offers.length === 0;
 
   return (
     <div className="rec-wrap">
@@ -246,25 +247,24 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
         </button>
       </div>
 
-      {/* L'action principale d'abord : publier une offre. */}
-      <RecruiterSubmissions organization={space.organization} republishId={republishId} onRepublishOpened={clearRepublish} />
+      {/* Tableau de bord toujours visible ; sans offre, cases grisées avec un tiret et une phrase d'explication. */}
+      <section className={`rec-kpis${empty ? " is-empty" : ""}`} aria-label="Résultats de vos offres">
+        <div>
+          <BriefcaseBusiness size={20} />
+          <strong>{empty ? "—" : online}</strong>
+          <span>
+            {online > 1 || empty ? "offres en ligne" : "offre en ligne"}
+            {!empty && online < space.offers.length ? ` sur ${space.offers.length}` : ""}
+          </span>
+        </div>
+        <div><Eye size={20} /><strong>{empty ? "—" : number(views)}</strong><span>consultations</span></div>
+        <div><MousePointerClick size={20} /><strong>{empty ? "—" : number(applies)}</strong><span>clics sur « Postuler »</span></div>
+        <div><Percent size={20} /><strong>{empty ? "—" : rate(views, applies)}</strong><span>des visiteurs ont cliqué</span></div>
+      </section>
+      {empty && <p className="rec-muted rec-kpis-hint">Vos statistiques apparaîtront ici dès votre première offre en ligne.</p>}
 
-      {/* Chiffres affichés seulement quand au moins une offre est rattachée à l'espace (sinon : quatre zéros). */}
-      {space.offers.length > 0 && (
-        <section className="rec-kpis" aria-label="Résultats de vos offres">
-          <div>
-            <BriefcaseBusiness size={20} />
-            <strong>{online}</strong>
-            <span>
-              {online > 1 ? "offres en ligne" : "offre en ligne"}
-              {online < space.offers.length ? ` sur ${space.offers.length}` : ""}
-            </span>
-          </div>
-          <div><Eye size={20} /><strong>{number(views)}</strong><span>consultations</span></div>
-          <div><MousePointerClick size={20} /><strong>{number(applies)}</strong><span>clics sur « Postuler »</span></div>
-          <div><Percent size={20} /><strong>{rate(views, applies)}</strong><span>des visiteurs ont cliqué</span></div>
-        </section>
-      )}
+      {/* Juste après le tableau de bord : l'action principale, publier une offre. */}
+      <RecruiterSubmissions organization={space.organization} republishId={republishId} onRepublishOpened={clearRepublish} />
 
       <section className="rec-card rec-flush">
         <h2 className="rec-card-title">Vos offres</h2>
