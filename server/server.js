@@ -546,7 +546,7 @@ function emailConfiguration() {
   };
 }
 
-async function sendWithSmtp({ user, password }, { to, subject, text, replyTo, headers }) {
+async function sendWithSmtp({ user, password }, { to, subject, text, html, replyTo, headers }) {
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: Number(process.env.SMTP_PORT || 465),
@@ -561,21 +561,36 @@ async function sendWithSmtp({ user, password }, { to, subject, text, replyTo, he
     to,
     subject,
     text,
+    ...(html ? { html } : {}),
     ...(replyTo ? { replyTo } : {}),
     ...(headers ? { headers } : {}),
   });
 }
 
-async function sendWithResend({ apiKey, from }, { to, subject, text, replyTo, headers }) {
+async function sendWithResend({ apiKey, from }, { to, subject, text, html, replyTo, headers }) {
   const result = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}), ...(headers ? { headers } : {}) }),
+    body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(headers ? { headers } : {}) }),
   });
   if (!result.ok) {
     const detail = await result.text().catch(() => '');
     throw new Error(`Resend a refusé l’envoi (${result.status}) ${detail.slice(0, 200)}`);
   }
+}
+
+// Version HTML des e-mails : liens lisibles (« Se désabonner ») au lieu d’adresses complètes avec jeton.
+function escapeEmailHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+function emailLayoutHtml(bodyHtml, footerHtml) {
+  return `<!doctype html><html lang="fr"><body style="margin:0;padding:0;background:#eef2f8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#1f2a44;">
+<tr><td style="background:#092d63;padding:18px 24px;font-size:22px;font-weight:bold;color:#ffffff;">Carrières <span style="color:#f5b800;">RDC</span></td></tr>
+<tr><td style="padding:24px;font-size:15px;line-height:1.55;">${bodyHtml}</td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #e3e8f0;font-size:12px;line-height:1.5;color:#6b7890;">${footerHtml}</td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 async function sendTransactionalEmail(message) {
@@ -2961,6 +2976,26 @@ async function sendAlertDigests() {
       return `• ${offer.featured ? '⭐ À LA UNE — ' : ''}${offer.title}\n  ${offer.company}, ${offer.location}${deadline}\n  ${frontendUrl}${ALERT_DETAIL_BASES[offer.category] || '/offre'}/${offer.slug || offer.id}`;
     });
     const count = matches.length;
+    const site = frontendUrl.replace(/^https?:\/\//, '');
+    const offersHtml = matches.map((offer) => {
+      const url = `${frontendUrl}${ALERT_DETAIL_BASES[offer.category] || '/offre'}/${offer.slug || offer.id}`;
+      const deadline = offer.deadline ? `Date limite : ${new Date(`${offer.deadline}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
+      return `<tr><td style="padding:12px 14px;border:1px solid #e3e8f0;border-radius:10px;">`
+        + (offer.featured ? '<div style="font-size:12px;font-weight:bold;color:#b8860b;">⭐ À LA UNE</div>' : '')
+        + `<a href="${escapeEmailHtml(url)}" style="font-size:16px;font-weight:bold;color:#092d63;text-decoration:none;">${escapeEmailHtml(offer.title)}</a>`
+        + `<div style="color:#4a5670;">${escapeEmailHtml(offer.company)}, ${escapeEmailHtml(offer.location)}</div>`
+        + (deadline ? `<div style="color:#6b7890;font-size:13px;">${escapeEmailHtml(deadline)}</div>` : '')
+        + `<div style="margin-top:6px;"><a href="${escapeEmailHtml(url)}" style="color:#0b5cd5;font-size:14px;">Voir l’offre →</a></div></td></tr><tr><td style="height:10px;"></td></tr>`;
+    }).join('');
+    const html = emailLayoutHtml(
+      `<p>Bonjour Madame, Monsieur,</p><p>Nous espérons que vous allez bien.</p>`
+      + `<p>Bonne nouvelle : ${count > 1 ? `<strong>${count} nouvelles publications</strong> correspondent` : '<strong>une nouvelle publication</strong> correspond'} à votre alerte (${escapeEmailHtml(alertSummary(alert))}). ${count > 1 ? 'Les voici' : 'La voici'} :</p>`
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${offersHtml}</table>`
+      + '<p>Prenez le temps de bien lire chaque annonce et n’attendez pas la date limite pour postuler : les premières candidatures sont souvent les plus remarquées.</p>'
+      + `<p style="text-align:center;margin:22px 0;"><a href="${escapeEmailHtml(`${frontendUrl}/offres`)}" style="display:inline-block;background:#f5b800;color:#092d63;font-weight:bold;padding:12px 22px;border-radius:24px;text-decoration:none;">Toutes les offres du moment</a></p>`
+      + `<p>Nous vous souhaitons beaucoup de succès dans vos démarches.</p><p>Bien cordialement,<br>L’équipe Carrières RDC<br><a href="${escapeEmailHtml(frontendUrl)}" style="color:#0b5cd5;">${escapeEmailHtml(site)}</a></p>`,
+      `Vous recevez cet e-mail car vous avez créé une alerte sur ${escapeEmailHtml(site)}.<br><a href="${escapeEmailHtml(unsubscribe)}" style="color:#6b7890;">Se désabonner</a>`,
+    );
     try {
       await sendTransactionalEmail({
         to: alert.email,
@@ -2976,6 +3011,7 @@ async function sendAlertDigests() {
           `Bien cordialement,\nL’équipe Carrières RDC\n${frontendUrl.replace(/^https?:\/\//, '')}`,
           `—\nVous recevez cet e-mail car vous avez créé une alerte sur ${frontendUrl.replace(/^https?:\/\//, '')}.\nSe désabonner : ${unsubscribe}`,
         ].join('\n\n'),
+        html,
         headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
       });
       await pool.query('UPDATE alert_subscriptions SET last_sent_at = NOW() WHERE id = $1', [alert.id]);
