@@ -590,6 +590,30 @@ async function sendWithResend({ apiKey, from }, { to, subject, text, html, reply
   }
 }
 
+// Brevo : service réservé aux alertes emploi (offre gratuite : 300 e-mails par jour). Actif seulement si BREVO_API_KEY
+// est défini ; l'expéditeur est celui de Resend (EMAIL_FROM), dont le domaine doit aussi être validé chez Brevo.
+const BREVO_DAILY_LIMIT = Number(process.env.BREVO_DAILY_LIMIT || 290);
+function brevoConfiguration() {
+  const sender = String(process.env.BREVO_FROM || process.env.EMAIL_FROM || '').match(/^\s*(?:"?([^"<]*?)"?\s*<)?([^\s<>]+@[^\s<>]+?)>?\s*$/);
+  if (!process.env.BREVO_API_KEY || !sender || sender[2].endsWith('@resend.dev')) return null;
+  return { apiKey: process.env.BREVO_API_KEY, sender: { name: sender[1] || 'Carrières RDC', email: sender[2] } };
+}
+
+async function sendWithBrevo({ apiKey, sender }, { to, subject, text, html, headers }) {
+  const result = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, htmlContent: html, ...(headers ? { headers } : {}) }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!result.ok) {
+    const detail = await result.text().catch(() => '');
+    const error = new Error(`Brevo a refusé l’envoi (${result.status}) ${detail.slice(0, 200)}`);
+    error.status = result.status;
+    throw error;
+  }
+}
+
 // Offre gratuite de Resend : 100 e-mails par jour, partagés entre les alertes et tout le reste. Une réserve est gardée
 // pour les e-mails de service (mot de passe, confirmations, candidatures, recruteurs) ; les alertes prennent ce qui reste.
 const EMAIL_DAILY_QUOTA = Number(process.env.EMAIL_DAILY_QUOTA || 100);
@@ -607,7 +631,7 @@ async function countEmail(kind) {
 async function emailsSentToday() {
   const rows = (await pool.query(`SELECT kind, sent FROM email_daily_counts WHERE day = ${EMAIL_DAY_SQL}`)).rows;
   const sent = (kind) => Number(rows.find((row) => row.kind === kind)?.sent || 0);
-  return { alerts: sent('alerte'), service: sent('service') };
+  return { alerts: sent('alerte'), service: sent('service'), brevo: sent('alerte-brevo') };
 }
 
 // Nombre d'alertes encore possibles aujourd'hui, sans toucher à la réserve.
@@ -2990,12 +3014,16 @@ let alertRunInProgress = false;
 // en commençant par ceux qui attendent depuis le plus longtemps (leur e-mail regroupe alors plusieurs jours).
 async function sendAlertDigests() {
   const run = { started_at: new Date().toISOString(), checked: 0, sent: 0, failed: 0, limited: false };
-  const budget = alertBudget(await emailsSentToday());
+  const today = await emailsSentToday();
+  let budget = alertBudget(today); // alertes possibles par Resend
+  const brevo = brevoConfiguration();
+  let brevoBudget = brevo ? Math.max(0, BREVO_DAILY_LIMIT - today.brevo) : 0; // passe à 0 si Brevo ne répond plus
+  let brevoRefusals = 0;
   const subscribers = (await pool.query(
     'SELECT * FROM alert_subscriptions WHERE confirmed_at IS NOT NULL ORDER BY last_sent_at ASC NULLS FIRST LIMIT 2000'
   )).rows;
   for (const alert of subscribers) {
-    if (run.sent >= budget) { run.limited = true; break; }
+    if (brevoBudget <= 0 && budget <= 0) { run.limited = true; break; }
     run.checked += 1;
     const since = alert.last_sent_at || alert.confirmed_at;
     const offers = (await pool.query(
@@ -3040,7 +3068,7 @@ async function sendAlertDigests() {
       `Vous recevez cet e-mail car vous avez créé une alerte sur ${escapeEmailHtml(site)}.<br><a href="${escapeEmailHtml(unsubscribe)}" style="color:#6b7890;">Se désabonner</a>`,
     );
     try {
-      await sendTransactionalEmail({
+      const message = {
         kind: 'alerte',
         to: alert.email,
         subject: `${count} nouvelle${count > 1 ? 's' : ''} publication${count > 1 ? 's' : ''} pour vous – Carrières RDC`,
@@ -3057,7 +3085,30 @@ async function sendAlertDigests() {
         ].join('\n\n'),
         html,
         headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
-      });
+      };
+      let delivered = false;
+      if (brevoBudget > 0) {
+        try {
+          await sendWithBrevo(brevo, message);
+          await countEmail('alerte-brevo');
+          brevoBudget -= 1;
+          brevoRefusals = 0;
+          run.brevo = (run.brevo || 0) + 1;
+          delivered = true;
+        } catch (error) {
+          // 400 : souvent une seule adresse refusée ; trois de suite, ou toute autre erreur : Brevo est mis de côté.
+          brevoRefusals += 1;
+          if (error.status !== 400 || brevoRefusals >= 3) brevoBudget = 0;
+          run.brevo_error = error.message;
+          console.error('Alerte refusée par Brevo, essai par Resend :', error.message);
+          if (!error.status) throw error; // sans réponse, l'e-mail est peut-être parti : pas de second envoi
+          if (budget <= 0) throw error;
+        }
+      }
+      if (!delivered) {
+        await sendTransactionalEmail(message);
+        budget -= 1;
+      }
       await pool.query('UPDATE alert_subscriptions SET last_sent_at = NOW() WHERE id = $1', [alert.id]);
       run.sent += 1;
     } catch (error) {
@@ -3125,8 +3176,8 @@ app.get('/api/alerts/stats', requireAdmin, async (_request, response) => {
   const today = await emailsSentToday();
   response.json({
     ...counts,
-    daily_limit: Math.min(ALERT_DAILY_LIMIT, EMAIL_DAILY_QUOTA - EMAIL_SERVICE_RESERVE),
-    today: { ...today, quota: EMAIL_DAILY_QUOTA, alerts_left: alertBudget(today) },
+    daily_limit: Math.min(ALERT_DAILY_LIMIT, EMAIL_DAILY_QUOTA - EMAIL_SERVICE_RESERVE) + (brevoConfiguration() ? BREVO_DAILY_LIMIT : 0),
+    today: { ...today, quota: EMAIL_DAILY_QUOTA, alerts_left: alertBudget(today), brevo_quota: brevoConfiguration() ? BREVO_DAILY_LIMIT : 0 },
     running: alertRunInProgress,
     last_run: lastAlertRun,
   });

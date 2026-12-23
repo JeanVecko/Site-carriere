@@ -1952,9 +1952,9 @@ type AlertStats = {
   confirmed: number;
   pending: number;
   daily_limit: number;
-  today?: { alerts: number; service: number; quota: number; alerts_left: number };
+  today?: { alerts: number; service: number; quota: number; alerts_left: number; brevo?: number; brevo_quota?: number };
   running: boolean;
-  last_run: { started_at?: string; finished_at?: string; checked?: number; sent?: number; failed?: number; limited?: boolean; error?: string } | null;
+  last_run: { started_at?: string; finished_at?: string; checked?: number; sent?: number; failed?: number; limited?: boolean; error?: string; brevo_error?: string } | null;
 };
 
 // Alertes emploi des visiteurs : nombre d'abonnés et envoi manuel (l'envoi automatique a lieu chaque matin).
@@ -2005,6 +2005,8 @@ function AlertsPanel() {
             E-mails partis aujourd’hui : {stats.today.alerts + stats.today.service} sur {stats.today.quota} ({stats.today.alerts} alerte
             {stats.today.alerts > 1 ? "s" : ""}, {stats.today.service} autre{stats.today.service > 1 ? "s" : ""}).
             {" "}Une réserve est gardée pour les mots de passe, confirmations et candidatures.
+            {stats.today.brevo_quota ? ` Alertes parties par Brevo : ${stats.today.brevo ?? 0} sur ${stats.today.brevo_quota}.` : ""}
+            {run?.brevo_error ? ` Brevo a refusé un envoi, la suite est passée par Resend : ${run.brevo_error}` : ""}
           </p>
         )}
       </div>
