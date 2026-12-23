@@ -28,6 +28,7 @@ import OfferDescription from "./OfferDescription";
 import ApplyForm from "./ApplyForm";
 import { displayTitle } from "../lib/titles";
 import { citiesOf, cityHref } from "../lib/cities";
+import { seoDescription, seoTitle, shareTitle } from "../lib/seo";
 import { contractHref, CONTRACT_PAGES } from "../lib/contracts";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
 import {
@@ -98,50 +99,25 @@ function keyFromSlug(slug: string): string {
   }
 }
 
-function summary(item: Announcement): string {
-  const text = paragraphs(item.description || "").join(" ").replace(/\s+/g, " ").trim();
-  return text.length > 155 ? `${text.slice(0, 152)}…` : text;
-}
-
-// Titre pour Google : « Comptable à Kinshasa — Société X | Carrières RDC ». Les gens cherchent le poste et la
-// ville ; le titre est remis en minuscules s'il est écrit tout en majuscules (sigles conservés).
-function seoTitle(item: Announcement): string {
-  const title = displayTitle(decodeEntities(item.title));
-  const city = citiesOf(item)[0]?.name;
-  const withCity =
-    item.category === "Offre d’emploi" && city && !title.toLowerCase().includes(city.toLowerCase()) ? `${title} à ${city}` : title;
-  return `${withCity} — ${decodeEntities(item.company)} | Carrières RDC`;
-}
-
-// Description pour Google : le type de contrat et la ville d'abord (« Offre d'emploi CDI à Kinshasa chez X. »),
-// puis le début du texte de l'offre.
-function seoDescription(item: Announcement): string {
-  if (item.category !== "Offre d’emploi") return summary(item);
-  const city = citiesOf(item)[0]?.name;
-  const contract = item.contract_type && item.contract_type !== "Autre" ? ` ${item.contract_type}` : "";
-  const lead = `Offre d’emploi${contract}${city ? ` à ${city}` : " en RDC"} chez ${decodeEntities(item.company)}. `;
-  const full = lead + paragraphs(item.description || "").join(" ").replace(/\s+/g, " ").trim();
-  return full.length > 158 ? `${full.slice(0, 155)}…` : full;
-}
-
 export async function publicationMetadata({ params }: PublicationProps): Promise<Metadata> {
   const item = await fetchAnnouncement(keyFromSlug((await params).slug));
   if (!item) return { title: "Publication introuvable — Carrières RDC" };
   const title = seoTitle(item);
+  const shared = shareTitle(item);
   const description = seoDescription(item);
   return {
     title,
     description,
     alternates: { canonical: `${SITE_URL}${detailHref(item)}` },
     openGraph: {
-      title,
+      title: shared,
       description,
       url: `${SITE_URL}${detailHref(item)}`,
       type: "article",
       siteName: "Carrières RDC",
       locale: "fr_CD",
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", title: shared, description },
     robots: isExpired(item) ? { index: false } : undefined,
   };
 }

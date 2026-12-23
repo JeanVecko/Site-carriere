@@ -25,7 +25,7 @@ import PublicStats from "../components/PublicStats";
 export const metadata: Metadata = {
   title: "Recruteurs et partenaires — Carrières RDC",
   description:
-    "Publiez vos offres d’emploi, annonces et appels d’offres sur Carrières RDC : mise en ligne en moins de 24 h, relais sur Facebook, WhatsApp et TikTok, et bilan des vues et des candidatures.",
+    "Publiez vos offres d’emploi et appels d’offres en RDC : mise en ligne en moins de 24 h, relais sur Facebook, WhatsApp et TikTok, bilan des candidatures.",
   alternates: { canonical: "/recruteurs" },
 };
 

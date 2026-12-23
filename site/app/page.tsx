@@ -20,7 +20,7 @@ export const revalidate = 43200;
 // Kinshasa »…), pas seulement le nom du site.
 const HOME_TITLE = "Offres d’emploi en RDC — Kinshasa, Lubumbashi, Goma | Carrières RDC";
 const HOME_DESCRIPTION =
-  "Offres d’emploi et recrutements en RDC publiés chaque jour : CDI, CDD, stages et consultances à Kinshasa, Lubumbashi, Goma et partout au Congo. Postulez gratuitement.";
+  "Offres d’emploi et recrutements en RDC publiés chaque jour : CDI, CDD, stages et consultances à Kinshasa, Lubumbashi, Goma et partout au Congo.";
 export const metadata: Metadata = {
   title: HOME_TITLE,
   description: HOME_DESCRIPTION,

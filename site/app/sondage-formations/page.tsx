@@ -6,7 +6,7 @@ import SurveySection from "../components/SurveySection";
 export const metadata: Metadata = {
   title: "Sondage : vos besoins en formation — Carrières RDC",
   description:
-    "Carrières RDC prépare des formations pratiques à Kinshasa : comptabilité, logistique, vente, panneaux solaires, Excel, anglais professionnel… Dites-nous ce dont vous avez besoin en 3 minutes.",
+    "Carrières RDC prépare des formations pratiques à Kinshasa : comptabilité, logistique, vente, Excel, anglais… Dites-nous vos besoins en 3 minutes.",
   alternates: { canonical: "/sondage-formations" },
 };
 

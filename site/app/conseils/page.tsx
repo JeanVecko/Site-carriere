@@ -8,9 +8,9 @@ import { fetchArticles, SITE_URL } from "../lib/server";
 export const revalidate = 43200;
 
 export const metadata: Metadata = {
-  title: "Conseils carrière : CV, entretien, recherche d’emploi en RDC — Carrières RDC",
+  title: "Conseils carrière : CV, entretien et emploi en RDC | Carrières RDC",
   description:
-    "Guides pratiques pour trouver un emploi en RDC : rédiger un CV et une lettre de motivation, réussir un entretien d’embauche, répondre à un appel d’offres, connaître ses droits.",
+    "Guides pratiques pour trouver un emploi en RDC : rédiger un CV et une lettre de motivation, réussir un entretien, connaître ses droits.",
   alternates: { canonical: `${SITE_URL}/conseils` },
 };
 

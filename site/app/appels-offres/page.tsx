@@ -7,7 +7,7 @@ import { fetchAnnouncements, SITE_URL } from "../lib/server";
 
 export const metadata: Metadata = {
   title: "Appels d’offres en RDC — Marchés publics et ONG | Carrières RDC",
-  description: "Appels d’offres, avis de marché et manifestations d’intérêt en République démocratique du Congo : travaux, fournitures, services et consultances des ONG, agences et projets.",
+  description: "Appels d’offres, avis de marché et manifestations d’intérêt en RDC : travaux, fournitures, services et consultances des ONG, agences et projets.",
   alternates: { canonical: `${SITE_URL}/appels-offres` },
 };
 

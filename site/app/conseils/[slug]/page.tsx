@@ -7,6 +7,7 @@ import SiteFooter from "../../components/SiteFooter";
 import ArticleBody from "../../components/ArticleBody";
 import ArticleCard from "../../components/ArticleCard";
 import ShareButtons from "../../components/ShareButtons";
+import { cutText } from "@/app/lib/seo";
 import { articleCallToAction, articleCoverUrl, articleDate, articleHref, articleOutline, plainText } from "../../lib/articles";
 import { fetchArticle, fetchArticles, SITE_URL } from "../../lib/server";
 
@@ -22,10 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const article = await fetchArticle((await params).slug);
   if (!article) return { title: "Article introuvable — Carrières RDC" };
   const url = `${SITE_URL}${articleHref(article.slug)}`;
-  const title = `${article.title} | Conseils carrière — Carrières RDC`;
+  const branded = `${article.title} | Carrières RDC`;
+  const title = branded.length <= 65 ? branded : article.title;
   return {
     title,
-    description: article.excerpt,
+    description: cutText(article.excerpt, 158),
     alternates: { canonical: url },
     openGraph: {
       title: article.title,

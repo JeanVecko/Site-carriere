@@ -8,7 +8,7 @@ import AlertSignup from "../components/AlertSignup";
 export const metadata: Metadata = {
   title: "Alertes emploi par e-mail — Carrières RDC",
   description:
-    "Recevez gratuitement par e-mail les nouvelles offres d’emploi, annonces et appels d’offres en RDC qui correspondent à votre ville, votre contrat et vos mots-clés.",
+    "Recevez par e-mail les nouvelles offres d’emploi, annonces et appels d’offres en RDC qui correspondent à votre ville, votre contrat et vos mots-clés.",
   alternates: { canonical: "/alertes" },
 };
 

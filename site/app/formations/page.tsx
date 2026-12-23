@@ -10,7 +10,7 @@ import { detailHref, isExpired, isTraining } from "../lib/api";
 import { fetchAnnouncements, SITE_URL } from "../lib/server";
 
 const DESCRIPTION =
-  "Formations, séminaires et renforcement des capacités en RDC : informatique, gestion, langues, santé… Trouvez une formation à Kinshasa, Lubumbashi, Goma et partout au Congo, et inscrivez-vous en ligne.";
+  "Formations et séminaires en RDC : informatique, gestion, langues, santé… Trouvez une formation à Kinshasa, Lubumbashi ou Goma et inscrivez-vous en ligne.";
 
 export const metadata: Metadata = {
   title: "Formations en RDC — Carrières RDC",
