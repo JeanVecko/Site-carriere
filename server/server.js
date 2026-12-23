@@ -198,6 +198,15 @@ async function migrateDatabase() {
     )
   `);
   await rawQuery('CREATE UNIQUE INDEX IF NOT EXISTS alert_subscriptions_email_idx ON alert_subscriptions (lower(email))');
+  // Nombre d'e-mails partis par Resend chaque jour (aucune adresse) : « alerte » ou « service » (tout le reste).
+  await rawQuery(`
+    CREATE TABLE IF NOT EXISTS email_daily_counts (
+      day DATE NOT NULL,
+      kind TEXT NOT NULL,
+      sent INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, kind)
+    )
+  `);
   await rawQuery('ALTER TABLE applications ADD COLUMN IF NOT EXISTS cv_name TEXT');
   await rawQuery("ALTER TABLE announcements ADD COLUMN IF NOT EXISTS owner_id BIGINT");
   // Informations normalisées d'une offre (type de contrat, date limite, candidature, source, salaire)
@@ -575,8 +584,36 @@ async function sendWithResend({ apiKey, from }, { to, subject, text, html, reply
   });
   if (!result.ok) {
     const detail = await result.text().catch(() => '');
-    throw new Error(`Resend a refusé l’envoi (${result.status}) ${detail.slice(0, 200)}`);
+    const error = new Error(`Resend a refusé l’envoi (${result.status}) ${detail.slice(0, 200)}`);
+    error.quotaExceeded = result.status === 429 && /quota/i.test(detail);
+    throw error;
   }
+}
+
+// Offre gratuite de Resend : 100 e-mails par jour, partagés entre les alertes et tout le reste. Une réserve est gardée
+// pour les e-mails de service (mot de passe, confirmations, candidatures, recruteurs) ; les alertes prennent ce qui reste.
+const EMAIL_DAILY_QUOTA = Number(process.env.EMAIL_DAILY_QUOTA || 100);
+const EMAIL_SERVICE_RESERVE = Number(process.env.EMAIL_SERVICE_RESERVE || 30);
+const EMAIL_DAY_SQL = "(NOW() AT TIME ZONE 'UTC')::date";
+
+async function countEmail(kind) {
+  await pool.query(
+    `INSERT INTO email_daily_counts (day, kind, sent) VALUES (${EMAIL_DAY_SQL}, $1, 1)
+     ON CONFLICT (day, kind) DO UPDATE SET sent = email_daily_counts.sent + 1`,
+    [kind]
+  ).catch((error) => console.error('E-mail non compté :', error.message)); // le comptage ne bloque jamais un envoi
+}
+
+async function emailsSentToday() {
+  const rows = (await pool.query(`SELECT kind, sent FROM email_daily_counts WHERE day = ${EMAIL_DAY_SQL}`)).rows;
+  const sent = (kind) => Number(rows.find((row) => row.kind === kind)?.sent || 0);
+  return { alerts: sent('alerte'), service: sent('service') };
+}
+
+// Nombre d'alertes encore possibles aujourd'hui, sans toucher à la réserve.
+function alertBudget({ alerts, service }) {
+  const shared = EMAIL_DAILY_QUOTA - alerts - Math.max(service, EMAIL_SERVICE_RESERVE);
+  return Math.max(0, Math.min(ALERT_DAILY_LIMIT - alerts, shared));
 }
 
 // Version HTML des e-mails : liens lisibles (« Se désabonner ») au lieu d’adresses complètes avec jeton.
@@ -596,6 +633,7 @@ function emailLayoutHtml(bodyHtml, footerHtml) {
 async function sendTransactionalEmail(message) {
   const { smtp, resend } = emailConfiguration();
   const errors = [];
+  let quotaExceeded = false;
   if (smtp) {
     try {
       return await sendWithSmtp(smtp, message);
@@ -605,16 +643,19 @@ async function sendTransactionalEmail(message) {
   }
   if (resend) {
     try {
-      return await sendWithResend(resend, message);
+      await sendWithResend(resend, message);
+      await countEmail(message.kind || 'service');
+      return;
     } catch (error) {
       errors.push(`Resend : ${error.message}`);
+      quotaExceeded = Boolean(error.quotaExceeded);
     }
   }
   if (!smtp && !resend) {
     if (process.env.NODE_ENV !== 'production') return console.info(`[email preview] ${message.to}\n${message.text}`);
     throw new Error('Aucun envoi d’e-mail n’est configuré sur le serveur (ni SMTP, ni Resend).');
   }
-  throw new Error(errors.join(' | '));
+  throw Object.assign(new Error(errors.join(' | ')), { quotaExceeded });
 }
 function requireOrganizationOwner(request, response, next) {
   if (request.user.organization_role !== 'owner') {
@@ -2945,14 +2986,16 @@ let lastAlertRun = null;
 let alertRunInProgress = false;
 
 // Envoie à chaque abonné confirmé les nouvelles publications correspondant à ses critères (au plus 15 par e-mail).
-// Les abonnés sans nouveauté ne reçoivent rien ; au-delà de la limite quotidienne, les envois reprennent le lendemain.
+// Les abonnés sans nouveauté ne reçoivent rien ; au-delà de la limite quotidienne, les envois reprennent le lendemain,
+// en commençant par ceux qui attendent depuis le plus longtemps (leur e-mail regroupe alors plusieurs jours).
 async function sendAlertDigests() {
   const run = { started_at: new Date().toISOString(), checked: 0, sent: 0, failed: 0, limited: false };
+  const budget = alertBudget(await emailsSentToday());
   const subscribers = (await pool.query(
     'SELECT * FROM alert_subscriptions WHERE confirmed_at IS NOT NULL ORDER BY last_sent_at ASC NULLS FIRST LIMIT 2000'
   )).rows;
   for (const alert of subscribers) {
-    if (run.sent >= ALERT_DAILY_LIMIT) { run.limited = true; break; }
+    if (run.sent >= budget) { run.limited = true; break; }
     run.checked += 1;
     const since = alert.last_sent_at || alert.confirmed_at;
     const offers = (await pool.query(
@@ -2998,6 +3041,7 @@ async function sendAlertDigests() {
     );
     try {
       await sendTransactionalEmail({
+        kind: 'alerte',
         to: alert.email,
         subject: `${count} nouvelle${count > 1 ? 's' : ''} publication${count > 1 ? 's' : ''} pour vous – Carrières RDC`,
         text: [
@@ -3019,6 +3063,7 @@ async function sendAlertDigests() {
     } catch (error) {
       run.failed += 1;
       console.error(`Alerte non envoyée à ${alert.email} :`, error.message);
+      if (error.quotaExceeded) { run.limited = true; break; } // quota du jour atteint : inutile d'essayer les suivants
     }
     await new Promise((resolve) => setTimeout(resolve, 600)); // limite de débit de Resend (2 envois par seconde)
   }
@@ -3077,7 +3122,14 @@ app.get('/api/alerts/stats', requireAdmin, async (_request, response) => {
   const counts = (await pool.query(
     'SELECT COUNT(*) FILTER (WHERE confirmed_at IS NOT NULL)::int AS confirmed, COUNT(*) FILTER (WHERE confirmed_at IS NULL)::int AS pending FROM alert_subscriptions'
   )).rows[0];
-  response.json({ ...counts, daily_limit: ALERT_DAILY_LIMIT, running: alertRunInProgress, last_run: lastAlertRun });
+  const today = await emailsSentToday();
+  response.json({
+    ...counts,
+    daily_limit: Math.min(ALERT_DAILY_LIMIT, EMAIL_DAILY_QUOTA - EMAIL_SERVICE_RESERVE),
+    today: { ...today, quota: EMAIL_DAILY_QUOTA, alerts_left: alertBudget(today) },
+    running: alertRunInProgress,
+    last_run: lastAlertRun,
+  });
 });
 
 // Liste des abonnés aux alertes (administrateur uniquement). Le jeton de désabonnement n'est jamais renvoyé.

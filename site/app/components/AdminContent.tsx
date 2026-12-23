@@ -1952,6 +1952,7 @@ type AlertStats = {
   confirmed: number;
   pending: number;
   daily_limit: number;
+  today?: { alerts: number; service: number; quota: number; alerts_left: number };
   running: boolean;
   last_run: { started_at?: string; finished_at?: string; checked?: number; sent?: number; failed?: number; limited?: boolean; error?: string } | null;
 };
@@ -1999,6 +2000,13 @@ function AlertsPanel() {
           {run?.finished_at &&
             ` Dernier envoi : ${new Date(run.finished_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}, ${run.error ? `erreur (${run.error})` : `${run.sent ?? 0} e-mail(s) envoyé(s)${run.failed ? `, ${run.failed} échec(s)` : ""}${run.limited ? ", limite du jour atteinte" : ""}`}.`}
         </p>
+        {stats.today && (
+          <p className="adm-muted-text">
+            E-mails partis aujourd’hui : {stats.today.alerts + stats.today.service} sur {stats.today.quota} ({stats.today.alerts} alerte
+            {stats.today.alerts > 1 ? "s" : ""}, {stats.today.service} autre{stats.today.service > 1 ? "s" : ""}).
+            {" "}Une réserve est gardée pour les mots de passe, confirmations et candidatures.
+          </p>
+        )}
       </div>
       <span className="adm-alerts-actions">
         <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setShowList((value) => !value)} aria-expanded={showList}>
