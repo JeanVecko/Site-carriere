@@ -27,7 +27,7 @@ export default function LegalPage() {
 
         <h2>Hébergement</h2>
         <p>
-          Le site est hébergé par Vercel Inc. (États-Unis) ; le service de données est hébergé par Render
+          Le site est hébergé par Cloudflare, Inc. (États-Unis) ; le service de données est hébergé par Render
           Services, Inc. (États-Unis) et la base de données par Neon, Inc. (États-Unis).
         </p>
 
@@ -54,16 +54,32 @@ export default function LegalPage() {
 
         <h2>Données personnelles</h2>
         <p>
-          Le site ne propose pas de création de compte. Les seules données collectées sont celles que vous
-          saisissez dans le formulaire de contact (nom, adresse e-mail, sujet et message). Elles servent
-          uniquement à vous répondre, ne sont ni vendues ni transmises à des tiers, et sont supprimées une
-          fois la demande traitée. Vous pouvez demander leur suppression à tout moment via ce même formulaire.
+          Les candidats n’ont pas besoin de créer un compte. Nous collectons seulement les données que vous
+          saisissez vous-même, et nous ne les vendons pas. Vous pouvez demander leur suppression à tout moment
+          avec le formulaire de contact.
+        </p>
+        <p>
+          Formulaire de contact : votre nom, votre adresse e-mail, le sujet et votre message servent uniquement à
+          vous répondre.
+        </p>
+        <p>
+          Candidature envoyée sur le site : votre nom, vos coordonnées, votre message et votre CV sont transmis à
+          l’entreprise qui recrute, avec votre accord. Le CV est chiffré dans notre base de données. La candidature
+          est supprimée de notre site après 180 jours.
+        </p>
+        <p>
+          Espace recruteur : nous conservons le nom de l’organisation et les coordonnées de la personne de contact
+          pour gérer ses offres.
         </p>
         <p>
           Si vous créez une alerte e-mail, nous conservons votre adresse et vos critères (type de publication, ville,
           contrat, mots-clés) uniquement pour vous envoyer les nouvelles publications correspondantes. L’alerte n’est
           active qu’après confirmation de votre adresse. Chaque e-mail contient un lien de désabonnement : un clic
           supprime définitivement votre adresse et vos critères.
+        </p>
+        <p>
+          Nos e-mails sont envoyés par deux prestataires : Resend (États-Unis) et, pour les alertes emploi, Brevo
+          (France). Ils reçoivent votre adresse et le contenu de l’e-mail, uniquement pour vous l’envoyer.
         </p>
         <p>
           La fréquentation du site est mesurée de façon anonyme et sans cookies (nombre de visites et de
