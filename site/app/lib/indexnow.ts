@@ -7,9 +7,6 @@ import { SITE_URL } from "./server";
 // Clé publique par principe : Bing la relit sur https://www.carrieresrdc.com/<clé>.txt (fichier du dossier public/)
 // pour vérifier que l'envoi vient bien du site. Si elle change, renommer aussi ce fichier.
 const INDEXNOW_KEY = "b1cd9ee46165ee4aebf005569b7d9e89";
-// Bing refuse souvent (429) les envois venant des serveurs partagés de Cloudflare : l'adresse commune d'IndexNow,
-// qui transmet aussi à Bing, est alors essayée.
-const INDEXNOW_ENDPOINTS = ["https://www.bing.com/indexnow", "https://api.indexnow.org/indexnow"];
 const PRODUCTION_ORIGIN = "https://www.carrieresrdc.com";
 // Liste des offres au dernier envoi réussi, dans le même espace KV que le cache des pages.
 const SNAPSHOT_KEY = "indexnow/offres";
@@ -52,7 +49,9 @@ export async function notifyIndexNow(): Promise<void> {
   try {
     if (SITE_URL !== PRODUCTION_ORIGIN) return;
     const store = (getCloudflareContext().env as unknown as { NEXT_INC_CACHE_KV?: Store }).NEXT_INC_CACHE_KV;
-    if (!store) return;
+    // Même secret que la tâche du matin (CRON_SECRET ici, ALERTS_SECRET sur Render).
+    const secret = process.env.CRON_SECRET;
+    if (!store || !secret) return;
 
     // Lecture directe, sans le cache des pages. Une réponse en erreur ou vide n'est jamais prise pour des suppressions.
     const response = await fetch(`${API_BASE}/announcements`, { cache: "no-store", signal: AbortSignal.timeout(25000) });
@@ -65,29 +64,16 @@ export async function notifyIndexNow(): Promise<void> {
     const paths = changedPaths(previous, current).slice(0, MAX_URLS);
     if (paths.length === 0) return;
 
-    const body = JSON.stringify({
-      host: new URL(SITE_URL).host,
-      key: INDEXNOW_KEY,
-      keyLocation: `${SITE_URL}/${INDEXNOW_KEY}.txt`,
-      urlList: paths.map((path) => `${SITE_URL}${path}`),
+    // L'API (Render) transmet la liste : Bing refuse (429) les envois venant des serveurs partagés de Cloudflare.
+    const sent = await fetch(`${API_BASE}/indexnow`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-alerts-secret": secret },
+      body: JSON.stringify({ key: INDEXNOW_KEY, urlList: paths.map((path) => `${SITE_URL}${path}`) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(25000),
     });
-    for (const endpoint of INDEXNOW_ENDPOINTS) {
-      const status = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body,
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000),
-      }).then(
-        (sent) => sent.status,
-        () => 0, // pas de réponse
-      );
-      console.log(`IndexNow : ${paths.length} adresse(s), ${new URL(endpoint).host}, réponse ${status}`);
-      if (status === 200 || status === 202) {
-        await store.put(SNAPSHOT_KEY, JSON.stringify(current));
-        return;
-      }
-    }
+    console.log(`IndexNow : ${paths.length} adresse(s), réponse ${sent.status} ${(await sent.text()).slice(0, 200)}`);
+    if (sent.ok) await store.put(SNAPSHOT_KEY, JSON.stringify(current));
   } catch (error) {
     console.log(`IndexNow impossible : ${error}`);
   }

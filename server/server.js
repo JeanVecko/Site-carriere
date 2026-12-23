@@ -3045,6 +3045,34 @@ app.post('/api/alerts/digest', (request, response, next) => {
   response.status(202).json({ ok: true, started: true });
 });
 
+/* ----- Signalement des offres à Bing (IndexNow) ----- */
+// Bing refuse (429) les envois venant des serveurs partagés de Cloudflare, où tourne le site : le site prépare la liste
+// des offres qui ont changé (site/app/lib/indexnow.ts) et l'API la transmet. Même secret que la tâche du matin ;
+// seules des adresses du site sont acceptées. La réponse donne le statut de chaque service essayé.
+const INDEXNOW_ENDPOINTS = ['https://www.bing.com/indexnow', 'https://api.indexnow.org/indexnow'];
+app.post('/api/indexnow', async (request, response) => {
+  const secret = process.env.ALERTS_SECRET;
+  if (!secret || request.get('x-alerts-secret') !== secret) return response.status(401).json({ error: 'Accès refusé.' });
+  const { key, urlList } = request.body || {};
+  const ownUrl = (url) => typeof url === 'string' && url.startsWith(`${frontendUrl}/`);
+  if (!/^[a-f0-9]{32}$/.test(String(key)) || !Array.isArray(urlList) || !urlList.length || urlList.length > 10000 || !urlList.every(ownUrl)) {
+    return response.status(400).json({ error: 'Liste d’adresses invalide.' });
+  }
+  const body = JSON.stringify({ host: new URL(frontendUrl).host, key, keyLocation: `${frontendUrl}/${key}.txt`, urlList });
+  const tried = {};
+  for (const endpoint of INDEXNOW_ENDPOINTS) {
+    const status = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body,
+      signal: AbortSignal.timeout(10000),
+    }).then((sent) => sent.status, () => 0); // 0 : pas de réponse
+    tried[new URL(endpoint).host] = status;
+    if (status === 200 || status === 202) return response.json({ ok: true, tried });
+  }
+  response.status(502).json({ ok: false, tried });
+});
+
 app.get('/api/alerts/stats', requireAdmin, async (_request, response) => {
   const counts = (await pool.query(
     'SELECT COUNT(*) FILTER (WHERE confirmed_at IS NOT NULL)::int AS confirmed, COUNT(*) FILTER (WHERE confirmed_at IS NULL)::int AS pending FROM alert_subscriptions'
