@@ -1803,6 +1803,17 @@ function EmailAlertTest() {
     }
   }
 
+  // Essai de Brevo, le service qui envoie les alertes emploi : un seul e-mail, vers la boîte de l’administrateur.
+  async function runBrevoTest() {
+    setState({ status: "pending", text: "" });
+    try {
+      const result = await apiRequest<{ to: string; from: string }>("/admin/test-brevo", { method: "POST", headers: adminHeaders() });
+      setState({ status: "ok", text: `Essai envoyé par Brevo à ${result.to}, depuis ${result.from}. Vérifiez aussi le dossier Spam.` });
+    } catch (error) {
+      setState({ status: "error", text: error instanceof Error ? error.message : "Envoi impossible." });
+    }
+  }
+
   return (
     <section className="adm-card adm-email-test">
       <div>
@@ -1811,6 +1822,9 @@ function EmailAlertTest() {
       </div>
       <button type="button" className="adm-btn adm-btn-ghost" onClick={runTest} disabled={state.status === "pending"}>
         <Mail size={16} /> {state.status === "pending" ? "Envoi…" : "Tester l’alerte e-mail"}
+      </button>
+      <button type="button" className="adm-btn adm-btn-ghost" onClick={runBrevoTest} disabled={state.status === "pending"}>
+        <Mail size={16} /> Tester Brevo
       </button>
       {state.status === "ok" && (
         <p className="adm-alert adm-alert-success" role="status">

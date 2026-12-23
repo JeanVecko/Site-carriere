@@ -2887,6 +2887,27 @@ app.post('/api/admin/test-email', requireAdmin, async (_request, response) => {
   }
 });
 
+// Essai de Brevo : un seul e-mail, vers la boîte de l'administrateur, sans repli sur Resend.
+app.post('/api/admin/test-brevo', requireAdmin, async (_request, response) => {
+  const to = process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL;
+  const brevo = brevoConfiguration();
+  if (!brevo) return response.status(409).json({ error: 'Brevo n’est pas configuré : ajoutez BREVO_API_KEY et BREVO_FROM dans Render.' });
+  const text = 'Ceci est un essai de l’envoi des alertes emploi par Brevo. Si vous le recevez, Brevo fonctionne. Répondez à cet e-mail pour vérifier que les réponses arrivent aussi.';
+  try {
+    await sendWithBrevo(brevo, {
+      to,
+      replyTo: process.env.CONTACT_REPLY_TO || process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
+      subject: 'Essai des alertes emploi par Brevo — Carrières RDC',
+      text,
+      html: emailLayoutHtml(`<p>${text}</p>`, 'E-mail d’essai envoyé depuis l’administration.'),
+    });
+    await countEmail('alerte-brevo');
+    response.json({ ok: true, to, from: brevo.sender.email });
+  } catch (error) {
+    response.status(502).json({ error: `Envoi impossible depuis ${brevo.sender.email}. Détail : ${error.message}` });
+  }
+});
+
 app.get('/api/messages', requireAdmin, async (_request, response) => {
   const result = await pool.query('SELECT id, name, email, subject, message, created_at, reply, replied_at, read_at FROM messages ORDER BY created_at DESC');
   response.json(result.rows);
