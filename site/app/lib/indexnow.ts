@@ -7,7 +7,9 @@ import { SITE_URL } from "./server";
 // Clé publique par principe : Bing la relit sur https://www.carrieresrdc.com/<clé>.txt (fichier du dossier public/)
 // pour vérifier que l'envoi vient bien du site. Si elle change, renommer aussi ce fichier.
 const INDEXNOW_KEY = "b1cd9ee46165ee4aebf005569b7d9e89";
-const INDEXNOW_ENDPOINT = "https://www.bing.com/indexnow";
+// Bing refuse souvent (429) les envois venant des serveurs partagés de Cloudflare : l'adresse commune d'IndexNow,
+// qui transmet aussi à Bing, est alors essayée.
+const INDEXNOW_ENDPOINTS = ["https://www.bing.com/indexnow", "https://api.indexnow.org/indexnow"];
 const PRODUCTION_ORIGIN = "https://www.carrieresrdc.com";
 // Liste des offres au dernier envoi réussi, dans le même espace KV que le cache des pages.
 const SNAPSHOT_KEY = "indexnow/offres";
@@ -63,20 +65,29 @@ export async function notifyIndexNow(): Promise<void> {
     const paths = changedPaths(previous, current).slice(0, MAX_URLS);
     if (paths.length === 0) return;
 
-    const sent = await fetch(INDEXNOW_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        host: new URL(SITE_URL).host,
-        key: INDEXNOW_KEY,
-        keyLocation: `${SITE_URL}/${INDEXNOW_KEY}.txt`,
-        urlList: paths.map((path) => `${SITE_URL}${path}`),
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+    const body = JSON.stringify({
+      host: new URL(SITE_URL).host,
+      key: INDEXNOW_KEY,
+      keyLocation: `${SITE_URL}/${INDEXNOW_KEY}.txt`,
+      urlList: paths.map((path) => `${SITE_URL}${path}`),
     });
-    console.log(`IndexNow : ${paths.length} adresse(s), réponse ${sent.status}`);
-    if (sent.ok) await store.put(SNAPSHOT_KEY, JSON.stringify(current));
+    for (const endpoint of INDEXNOW_ENDPOINTS) {
+      const status = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body,
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      }).then(
+        (sent) => sent.status,
+        () => 0, // pas de réponse
+      );
+      console.log(`IndexNow : ${paths.length} adresse(s), ${new URL(endpoint).host}, réponse ${status}`);
+      if (status === 200 || status === 202) {
+        await store.put(SNAPSHOT_KEY, JSON.stringify(current));
+        return;
+      }
+    }
   } catch (error) {
     console.log(`IndexNow impossible : ${error}`);
   }
