@@ -25,6 +25,8 @@ export const metadata: Metadata = {
   title: HOME_TITLE,
   description: HOME_DESCRIPTION,
   alternates: { canonical: SITE_URL },
+  // Preuve de propriété pour Bing Webmaster Tools : à conserver, sinon Bing retire la vérification.
+  verification: { other: { "msvalidate.01": "DB9CF72AF54E8BA5CACE1AC66BF39A63" } },
   openGraph: { title: HOME_TITLE, description: HOME_DESCRIPTION, url: SITE_URL, siteName: "Carrières RDC", locale: "fr_CD", type: "website" },
 };
 
