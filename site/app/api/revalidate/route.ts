@@ -1,5 +1,7 @@
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { API_BASE } from "../../lib/api";
+import { notifyIndexNow } from "../../lib/indexnow";
 
 // Appelé par l'espace admin après une publication, une modification ou une suppression, et par l'API quand un
 // recruteur retire une offre (poste pourvu) : toutes les pages (accueil, listes, offres) sont rafraîchies à leur
@@ -18,5 +20,7 @@ export async function POST(request: Request) {
   }
 
   revalidatePath("/", "layout");
+  // Après la réponse, pour ne pas faire attendre la publication : signale à Bing les offres qui ont changé.
+  after(notifyIndexNow);
   return Response.json({ revalidated: true });
 }

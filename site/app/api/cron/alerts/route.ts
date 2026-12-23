@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { API_BASE } from "../../../lib/api";
+import { notifyIndexNow } from "../../../lib/indexnow";
 
 // Laisse le temps à l'API (hébergement gratuit) de se réveiller.
 export const maxDuration = 60;
@@ -18,5 +19,7 @@ export async function GET(request: Request) {
   }).catch((error: unknown) => ({ ok: false, status: 0, error: String(error) }));
   // Rafraîchit chaque matin toutes les pages du site : offres arrivées à leur date limite, mises à la une terminées…
   revalidatePath("/", "layout");
+  // Signale à Bing les offres expirées dans la nuit (et reprend un envoi qui aurait échoué la veille).
+  await notifyIndexNow();
   return Response.json({ ok: result.ok, status: result.status }, { status: result.ok ? 200 : 502 });
 }
