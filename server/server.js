@@ -599,11 +599,11 @@ function brevoConfiguration() {
   return { apiKey: process.env.BREVO_API_KEY, sender: { name: sender[1] || 'Carrières RDC', email: sender[2] } };
 }
 
-async function sendWithBrevo({ apiKey, sender }, { to, subject, text, html, headers }) {
+async function sendWithBrevo({ apiKey, sender }, { to, subject, text, html, replyTo, headers }) {
   const result = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, htmlContent: html, ...(headers ? { headers } : {}) }),
+    body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, htmlContent: html, ...(replyTo ? { replyTo: { email: replyTo } } : {}), ...(headers ? { headers } : {}) }),
     signal: AbortSignal.timeout(15000),
   });
   if (!result.ok) {
@@ -3071,6 +3071,7 @@ async function sendAlertDigests() {
       const message = {
         kind: 'alerte',
         to: alert.email,
+        replyTo: process.env.CONTACT_REPLY_TO || process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
         subject: `${count} nouvelle${count > 1 ? 's' : ''} publication${count > 1 ? 's' : ''} pour vous – Carrières RDC`,
         text: [
           'Bonjour Madame, Monsieur,',
