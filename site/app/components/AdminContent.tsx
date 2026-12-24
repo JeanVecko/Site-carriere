@@ -1971,6 +1971,16 @@ type AlertStats = {
   daily_limit: number;
   today?: { alerts: number; service: number; quota: number; alerts_left: number; brevo?: number; brevo_quota?: number; mailjet?: number; mailjet_quota?: number };
   running: boolean;
+  // Rappel unique aux inscrits qui n’ont pas confirmé leur adresse.
+  reminders?: {
+    due: number;
+    recent: number;
+    mistyped: number;
+    today: number;
+    next_batch: number;
+    running: boolean;
+    last_run: { finished_at?: string; sent?: number; failed?: number; stopped?: boolean; error?: string } | null;
+  };
   last_run: { started_at?: string; finished_at?: string; checked?: number; sent?: number; failed?: number; limited?: boolean; error?: string; brevo_error?: string; mailjet_error?: string } | null;
 };
 
@@ -2004,8 +2014,21 @@ function AlertsPanel() {
     }
   }
 
+  async function sendReminders(count: number) {
+    if (!(await confirmDialog({ tone: "info", title: `Envoyer ${count} rappel${count > 1 ? "s" : ""} ?`, message: "Un seul rappel par personne : les inscrits qui n’ont pas confirmé leur adresse reçoivent un e-mail avec le bouton « Activer mon alerte ».", confirmLabel: "Envoyer les rappels" }))) return;
+    setState({ status: "pending", text: "" });
+    try {
+      await apiRequest("/alerts/reminders", { method: "POST", headers: adminHeaders() });
+      setState({ status: "ok", text: "Envoi des rappels lancé, en arrière-plan. Actualisez dans deux minutes pour voir le bilan." });
+      await load();
+    } catch (error) {
+      setState({ status: "error", text: error instanceof Error ? error.message : "Envoi impossible." });
+    }
+  }
+
   if (!stats) return null;
   const run = stats.last_run;
+  const reminders = stats.reminders;
   return (
     <section className="adm-card adm-email-test">
       <div>
@@ -2028,6 +2051,16 @@ function AlertsPanel() {
             {run?.mailjet_error ? ` Dernière erreur de Mailjet : ${run.mailjet_error}` : ""}
           </p>
         )}
+        {reminders && (
+          <p className="adm-muted-text">
+            Rappels de confirmation : {reminders.due} à envoyer, {reminders.today} envoyé{reminders.today > 1 ? "s" : ""} aujourd’hui.
+            {reminders.recent > 0 ? ` ${reminders.recent} inscription(s) de moins de deux jours attendent.` : ""}
+            {reminders.mistyped > 0 ? ` ${reminders.mistyped} adresse(s) mal écrite(s) écartée(s).` : ""}
+            {reminders.last_run?.finished_at
+              ? ` Dernier lot : ${reminders.last_run.error ? `erreur (${reminders.last_run.error})` : `${reminders.last_run.sent ?? 0} envoyé(s), ${reminders.last_run.failed ?? 0} échec(s)${reminders.last_run.stopped ? ", arrêté (limite du jour ou refus)" : ""}`}.`
+              : ""}
+          </p>
+        )}
       </div>
       <span className="adm-alerts-actions">
         <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setShowList((value) => !value)} aria-expanded={showList}>
@@ -2036,6 +2069,16 @@ function AlertsPanel() {
         <button type="button" className="adm-btn adm-btn-ghost" onClick={sendNow} disabled={state.status === "pending" || stats.running}>
           <Send size={16} /> {stats.running ? "Envoi en cours…" : "Envoyer maintenant"}
         </button>
+        {reminders && (reminders.running || reminders.next_batch > 0) && (
+          <button
+            type="button"
+            className="adm-btn adm-btn-ghost"
+            onClick={() => sendReminders(reminders.next_batch)}
+            disabled={state.status === "pending" || stats.running || reminders.running}
+          >
+            <Mail size={16} /> {reminders.running ? "Rappels en cours…" : `Envoyer ${reminders.next_batch} rappel${reminders.next_batch > 1 ? "s" : ""}`}
+          </button>
+        )}
       </span>
       {showList && <AlertSubscribers />}
       {state.status === "ok" && (

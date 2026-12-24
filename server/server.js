@@ -198,6 +198,7 @@ async function migrateDatabase() {
     )
   `);
   await rawQuery('CREATE UNIQUE INDEX IF NOT EXISTS alert_subscriptions_email_idx ON alert_subscriptions (lower(email))');
+  await rawQuery('ALTER TABLE alert_subscriptions ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ'); // un seul rappel par adresse
   // Nombre d'e-mails partis par Resend chaque jour (aucune adresse) : « alerte » ou « service » (tout le reste).
   await rawQuery(`
     CREATE TABLE IF NOT EXISTS email_daily_counts (
@@ -3076,6 +3077,41 @@ app.post('/api/alerts/unsubscribe', async (request, response) => {
 let lastAlertRun = null;
 let alertRunInProgress = false;
 
+// Services réservés aux alertes, dans l'ordre d'utilisation ; leur budget passe à 0 s'ils ne répondent plus.
+function alertServices(today) {
+  return [
+    { name: 'brevo', label: 'Brevo', configuration: brevoConfiguration(), send: sendWithBrevo, limit: BREVO_DAILY_LIMIT },
+    { name: 'mailjet', label: 'Mailjet', configuration: mailjetConfiguration(), send: sendWithMailjet, limit: MAILJET_DAILY_LIMIT },
+  ].filter((service) => service.configuration)
+    .map((service) => ({ ...service, budget: Math.max(0, service.limit - today[service.name]), refusals: 0 }));
+}
+
+// Essaie chaque service encore disponible. Lève l'erreur si un service ne répond pas (l'e-mail est peut-être parti).
+async function sendWithAlertServices(services, message, run) {
+  let refusal = null;
+  for (const service of services) {
+    if (service.budget <= 0) continue;
+    try {
+      await service.send(service.configuration, message);
+    } catch (error) {
+      // 400 : souvent une seule adresse refusée ; trois de suite, ou toute autre erreur : le service est mis de côté.
+      service.refusals += 1;
+      if (error.status !== 400 || service.refusals >= 3) service.budget = 0;
+      run[`${service.name}_error`] = error.message;
+      console.error(`E-mail refusé par ${service.label}, essai par le service suivant :`, error.message);
+      if (!error.status) throw error; // sans réponse, l'e-mail est peut-être parti : pas de second envoi
+      refusal = error;
+      continue;
+    }
+    await countEmail(`alerte-${service.name}`);
+    service.budget -= 1;
+    service.refusals = 0;
+    run[service.name] = (run[service.name] || 0) + 1;
+    return { delivered: true, refusal: null };
+  }
+  return { delivered: false, refusal };
+}
+
 // Envoie à chaque abonné confirmé les nouvelles publications correspondant à ses critères (au plus 15 par e-mail).
 // Les abonnés sans nouveauté ne reçoivent rien ; au-delà de la limite quotidienne, les envois reprennent le lendemain,
 // en commençant par ceux qui attendent depuis le plus longtemps (leur e-mail regroupe alors plusieurs jours).
@@ -3083,12 +3119,7 @@ async function sendAlertDigests() {
   const run = { started_at: new Date().toISOString(), checked: 0, sent: 0, failed: 0, limited: false };
   const today = await emailsSentToday();
   let budget = alertBudget(today); // alertes possibles par Resend
-  // Services réservés aux alertes, dans l'ordre d'utilisation ; leur budget passe à 0 s'ils ne répondent plus.
-  const services = [
-    { name: 'brevo', label: 'Brevo', configuration: brevoConfiguration(), send: sendWithBrevo, limit: BREVO_DAILY_LIMIT },
-    { name: 'mailjet', label: 'Mailjet', configuration: mailjetConfiguration(), send: sendWithMailjet, limit: MAILJET_DAILY_LIMIT },
-  ].filter((service) => service.configuration)
-    .map((service) => ({ ...service, budget: Math.max(0, service.limit - today[service.name]), refusals: 0 }));
+  const services = alertServices(today);
   const subscribers = (await pool.query(
     'SELECT * FROM alert_subscriptions WHERE confirmed_at IS NOT NULL ORDER BY last_sent_at ASC NULLS FIRST LIMIT 2000'
   )).rows;
@@ -3157,29 +3188,7 @@ async function sendAlertDigests() {
         html,
         headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
       };
-      let delivered = false;
-      let refusal = null;
-      for (const service of services) {
-        if (service.budget <= 0) continue;
-        try {
-          await service.send(service.configuration, message);
-        } catch (error) {
-          // 400 : souvent une seule adresse refusée ; trois de suite, ou toute autre erreur : le service est mis de côté.
-          service.refusals += 1;
-          if (error.status !== 400 || service.refusals >= 3) service.budget = 0;
-          run[`${service.name}_error`] = error.message;
-          console.error(`Alerte refusée par ${service.label}, essai par le service suivant :`, error.message);
-          if (!error.status) throw error; // sans réponse, l'e-mail est peut-être parti : pas de second envoi
-          refusal = error;
-          continue;
-        }
-        await countEmail(`alerte-${service.name}`);
-        service.budget -= 1;
-        service.refusals = 0;
-        run[service.name] = (run[service.name] || 0) + 1;
-        delivered = true;
-        break;
-      }
+      const { delivered, refusal } = await sendWithAlertServices(services, message, run);
       if (!delivered) {
         if (budget <= 0) throw refusal;
         await sendTransactionalEmail(message);
@@ -3206,6 +3215,7 @@ app.post('/api/alerts/digest', (request, response, next) => {
   return requireAdmin(request, response, next);
 }, (_request, response) => {
   if (alertRunInProgress) return response.status(202).json({ ok: true, already_running: true });
+  if (reminderRunInProgress) return response.status(409).json({ error: 'Des rappels sont en cours d’envoi. Réessayez dans quelques minutes.' });
   alertRunInProgress = true;
   sendAlertDigests()
     .then(async (run) => ({ ...run, ...(await sendDueOfferReports().catch((error) => ({ reports_error: error.message }))) }))
@@ -3214,6 +3224,124 @@ app.post('/api/alerts/digest', (request, response, next) => {
     .then((run) => { lastAlertRun = run; console.log('Alertes envoyées :', JSON.stringify(run)); })
     .catch((error) => { lastAlertRun = { error: error.message, finished_at: new Date().toISOString() }; console.error('Envoi des alertes interrompu :', error); })
     .finally(() => { alertRunInProgress = false; });
+  response.status(202).json({ ok: true, started: true });
+});
+
+/* ----- Rappel aux inscrits qui n'ont pas confirmé leur alerte ----- */
+// Un seul rappel par adresse, lancé par l'administrateur, par lots, avec les envois que les alertes du matin ont laissés
+// chez Brevo et Mailjet (jamais Resend, gardé pour les e-mails de service).
+const REMINDER_BATCH = Number(process.env.REMINDER_BATCH || 100);
+const REMINDER_FIRST_HOUR_UTC = 7; // 8 h à Kinshasa : les alertes partent à 7 h
+let lastReminderRun = null;
+let reminderRunInProgress = false;
+
+// Domaine qui ressemble à une grande messagerie mal écrite (« gmail.comc », « icliud.com ») : écrire à ces adresses
+// abîmerait la réputation des envois, ou arriverait chez un inconnu.
+const MAIL_DOMAINS = ['gmail.com', 'googlemail.com', 'icloud.com', 'me.com', 'mac.com', 'yahoo.com', 'yahoo.fr', 'ymail.com', 'hotmail.com', 'hotmail.fr', 'outlook.com', 'outlook.fr', 'live.com', 'live.fr', 'mail.com', 'email.com', 'gmx.com', 'gmx.fr', 'aol.com', 'msn.com', 'proton.me', 'protonmail.com'];
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+function looksMistyped(email) {
+  const domain = String(email).split('@').pop().toLowerCase();
+  if (MAIL_DOMAINS.includes(domain)) return false;
+  return /gmail|icloud|hotmail|outlook/.test(domain) || ['gmail.com', 'icloud.com', 'yahoo.com', 'hotmail.com', 'outlook.com'].some((known) => editDistance(domain, known) <= 2);
+}
+
+async function pendingReminders() {
+  const rows = (await pool.query(
+    `SELECT id, email, category, city, contract_type, keywords, token, created_at < NOW() - INTERVAL '2 days' AS due
+     FROM alert_subscriptions WHERE confirmed_at IS NULL AND reminder_sent_at IS NULL ORDER BY created_at DESC`
+  )).rows;
+  const valid = rows.filter((row) => !looksMistyped(row.email));
+  return { due: valid.filter((row) => row.due), recent: valid.filter((row) => !row.due).length, mistyped: rows.length - valid.length };
+}
+
+function reminderMessage(alert) {
+  const link = `${frontendUrl}/alertes/confirmer?token=${alert.token}`;
+  const remove = `${frontendUrl}/alertes/desabonner?token=${alert.token}`;
+  const site = frontendUrl.replace(/^https?:\/\//, '');
+  const summary = alertSummary(alert);
+  const after = 'Vous recevrez ensuite les nouvelles offres qui correspondent à votre recherche, dans un seul e-mail par jour au maximum. Vous pourrez vous désabonner à tout moment.';
+  const last = 'Si vous n’êtes plus intéressé(e), vous n’avez rien à faire : nous ne vous enverrons pas d’autre rappel.';
+  const why = `Vous recevez cet e-mail car cette adresse a été inscrite aux alertes de ${site}. Ce n’était pas vous ?`;
+  return {
+    to: alert.email,
+    replyTo: process.env.CONTACT_REPLY_TO || process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
+    subject: 'Votre alerte emploi n’est pas encore active – Carrières RDC',
+    text: [
+      'Bonjour Madame, Monsieur,',
+      'Vous avez créé une alerte emploi sur Carrières RDC, mais votre adresse n’est pas encore confirmée. Pour le moment, vous ne recevez donc aucune offre.',
+      `Votre alerte : ${summary}`,
+      `Un clic suffit pour l’activer :\n${link}`,
+      after,
+      last,
+      `Bien cordialement,\nL’équipe Carrières RDC\n${site}`,
+      `—\n${why} Supprimer mon adresse : ${remove}`,
+    ].join('\n\n'),
+    html: emailLayoutHtml(
+      '<p>Bonjour Madame, Monsieur,</p>'
+      + '<p>Vous avez créé une alerte emploi sur Carrières RDC, mais votre adresse n’est pas encore confirmée. <strong>Pour le moment, vous ne recevez donc aucune offre.</strong></p>'
+      + `<p style="background:#eef2f8;border-radius:10px;padding:12px 14px;">Votre alerte : <strong>${escapeEmailHtml(summary)}</strong></p>`
+      + '<p>Un clic suffit pour l’activer :</p>'
+      + `<p style="text-align:center;margin:22px 0;"><a href="${escapeEmailHtml(link)}" style="display:inline-block;background:#f5b800;color:#092d63;font-weight:bold;padding:12px 22px;border-radius:24px;text-decoration:none;">Activer mon alerte</a></p>`
+      + `<p>${after}</p><p>${last}</p>`
+      + `<p>Bien cordialement,<br>L’équipe Carrières RDC<br><a href="${escapeEmailHtml(frontendUrl)}" style="color:#0b5cd5;">${escapeEmailHtml(site)}</a></p>`,
+      `${escapeEmailHtml(why)} <a href="${escapeEmailHtml(remove)}" style="color:#6b7890;">Supprimer mon adresse</a>`,
+    ),
+    headers: { 'List-Unsubscribe': `<${remove}>` },
+  };
+}
+
+async function sendAlertReminders() {
+  const run = { started_at: new Date().toISOString(), sent: 0, failed: 0 };
+  const services = alertServices(await emailsSentToday());
+  const left = Math.max(0, REMINDER_BATCH - (await remindersSentToday()));
+  for (const alert of (await pendingReminders()).due.slice(0, left)) {
+    if (services.every((service) => service.budget <= 0)) { run.stopped = true; break; }
+    // Noté avant l'envoi : jamais deux rappels à la même personne, même si le serveur s'arrête au milieu.
+    const claimed = await pool.query(
+      'UPDATE alert_subscriptions SET reminder_sent_at = NOW() WHERE id = $1 AND confirmed_at IS NULL AND reminder_sent_at IS NULL', [alert.id]
+    );
+    if (!claimed.rowCount) continue; // confirmé ou supprimé entre-temps
+    try {
+      const { delivered, refusal } = await sendWithAlertServices(services, reminderMessage(alert), run);
+      if (delivered) {
+        run.sent += 1;
+      } else {
+        run.failed += 1;
+        // Service en panne ou quota atteint : la personne n'a rien reçu, elle reste dans la liste.
+        if (refusal?.status !== 400) await pool.query('UPDATE alert_subscriptions SET reminder_sent_at = NULL WHERE id = $1', [alert.id]);
+      }
+    } catch (error) {
+      run.failed += 1;
+      console.error('Rappel d’alerte sans réponse du service :', error.message);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600));
+  }
+  run.finished_at = new Date().toISOString();
+  return run;
+}
+
+async function remindersSentToday() {
+  return (await pool.query(`SELECT COUNT(*)::int AS sent FROM alert_subscriptions WHERE (reminder_sent_at AT TIME ZONE 'UTC')::date = ${EMAIL_DAY_SQL}`)).rows[0].sent;
+}
+
+app.post('/api/alerts/reminders', requireAdmin, async (_request, response) => {
+  if (alertRunInProgress || reminderRunInProgress) return response.status(409).json({ error: 'Un envoi est déjà en cours. Réessayez dans quelques minutes.' });
+  if (new Date().getUTCHours() < REMINDER_FIRST_HOUR_UTC) {
+    return response.status(409).json({ error: 'Les rappels partent après les alertes du matin : réessayez à partir de 8 h (heure de Kinshasa).' });
+  }
+  reminderRunInProgress = true;
+  sendAlertReminders()
+    .then((run) => { lastReminderRun = run; console.log('Rappels envoyés :', JSON.stringify(run)); })
+    .catch((error) => { lastReminderRun = { error: error.message, finished_at: new Date().toISOString() }; console.error('Envoi des rappels interrompu :', error); })
+    .finally(() => { reminderRunInProgress = false; });
   response.status(202).json({ ok: true, started: true });
 });
 
@@ -3250,8 +3378,19 @@ app.get('/api/alerts/stats', requireAdmin, async (_request, response) => {
     'SELECT COUNT(*) FILTER (WHERE confirmed_at IS NOT NULL)::int AS confirmed, COUNT(*) FILTER (WHERE confirmed_at IS NULL)::int AS pending FROM alert_subscriptions'
   )).rows[0];
   const today = await emailsSentToday();
+  const [waiting, remindersToday] = await Promise.all([pendingReminders(), remindersSentToday()]);
+  const servicesLeft = alertServices(today).reduce((total, service) => total + service.budget, 0);
   response.json({
     ...counts,
+    reminders: {
+      due: waiting.due.length,
+      recent: waiting.recent,
+      mistyped: waiting.mistyped,
+      today: remindersToday,
+      next_batch: Math.min(waiting.due.length, Math.max(0, REMINDER_BATCH - remindersToday), servicesLeft),
+      running: reminderRunInProgress,
+      last_run: lastReminderRun,
+    },
     daily_limit: Math.min(ALERT_DAILY_LIMIT, EMAIL_DAILY_QUOTA - EMAIL_SERVICE_RESERVE) + (brevoConfiguration() ? BREVO_DAILY_LIMIT : 0) + (mailjetConfiguration() ? MAILJET_DAILY_LIMIT : 0),
     today: { ...today, quota: EMAIL_DAILY_QUOTA, alerts_left: alertBudget(today), brevo_quota: brevoConfiguration() ? BREVO_DAILY_LIMIT : 0, mailjet_quota: mailjetConfiguration() ? MAILJET_DAILY_LIMIT : 0 },
     running: alertRunInProgress,
@@ -3284,6 +3423,7 @@ app.post('/api/alerts/subscribers/:id/resend', requireAdmin, async (request, res
     return response.status(502).json({ error: 'L’e-mail n’a pas pu être envoyé. Réessayez dans quelques minutes.' });
   }
   alertResendTimes.set(alert.id, Date.now());
+  await pool.query('UPDATE alert_subscriptions SET reminder_sent_at = NOW() WHERE id = $1', [alert.id]); // pas de rappel groupé en plus
   response.json({ ok: true, email: alert.email });
 });
 
