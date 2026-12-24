@@ -10,6 +10,7 @@ import {
   CircleCheck,
   CirclePlus,
   Eye,
+  FileText,
   FileUp,
   Inbox,
   LayoutDashboard,
@@ -73,13 +74,14 @@ import DescriptionEditor from "./DescriptionEditor";
 const TOKEN_KEY = "carrieres-admin-token";
 const AUTH_EVENT = "carrieres-admin-auth";
 
-type Section = "dashboard" | "submissions" | "publish" | "offers" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "social" | "survey" | "messages";
+type Section = "dashboard" | "submissions" | "publish" | "offers" | "tenders" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "social" | "survey" | "messages";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
   { id: "submissions", label: "À valider", icon: ClipboardCheck },
   { id: "publish", label: "Publier", icon: CirclePlus },
   { id: "offers", label: "Offres publiées", icon: BriefcaseBusiness },
+  { id: "tenders", label: "Appels d’offres", icon: FileText },
   { id: "expired", label: "Offres expirées", icon: Archive },
   { id: "recruiters", label: "Recruteurs", icon: Building2 },
   { id: "partners", label: "Partenaires", icon: Handshake },
@@ -98,6 +100,7 @@ const SECTION_HASHES: Record<Section, string> = {
   submissions: "a-valider",
   publish: "publier",
   offers: "offres",
+  tenders: "appels-offres",
   expired: "expirees",
   recruiters: "recruteurs",
   partners: "partenaires",
@@ -118,6 +121,10 @@ function readLocation(): { section: Section; editId: string | null } {
   const section = (Object.keys(SECTION_HASHES) as Section[]).find((key) => SECTION_HASHES[key] === hash);
   return { section: section || "dashboard", editId: null };
 }
+
+// Les appels d’offres ont leur propre rubrique ; « Offres publiées » garde les emplois et les annonces.
+const isTender = (item: { category?: string | null }) => item.category === "Appel d’offre";
+const listSection = (category?: string | null): Section => (isTender({ category }) ? "tenders" : "offers");
 
 // Libellés selon la catégorie choisie dans le formulaire.
 const CATEGORY_WORDING: Record<string, { publish: string; edit: string; button: string; published: string; updated: string }> = {
@@ -408,11 +415,17 @@ function Dashboard() {
   }, [toast]);
 
   const stats = useMemo(() => {
-    // Même règle que les listes « Offres publiées » / « Offres expirées » : les compteurs correspondent toujours.
+    // Même règle que les listes « Offres publiées », « Appels d’offres » et « Offres expirées » : les compteurs correspondent toujours.
     const open = announcements.filter((item) => offerStatus(item) === "open");
+    const expired = announcements.filter((item) => offerStatus(item) !== "open");
+    const openTenders = open.filter(isTender).length;
+    const openJobs = open.filter((item) => item.category === "Offre d’emploi").length;
     return {
-      open: open.length,
-      expired: announcements.length - open.length,
+      openJobs,
+      openTenders,
+      openOthers: open.length - openJobs - openTenders,
+      expired: expired.length,
+      expiredTenders: expired.filter(isTender).length,
       hidden: announcements.filter((item) => item.hidden).length,
       views: announcements.reduce((total, item) => total + Number(item.views || 0), 0) + (archive?.views || 0),
       applies: announcements.reduce((total, item) => total + Number(item.apply_clicks || 0), 0) + (archive?.applies || 0),
@@ -604,7 +617,7 @@ function Dashboard() {
       <div className="adm-main">
         <header className="adm-topbar">
           <div>
-            <p className="adm-breadcrumb">Administration / {editing ? "Offres publiées" : current.label}</p>
+            <p className="adm-breadcrumb">Administration / {editing ? SECTIONS.find((entry) => entry.id === listSection(editing.category))!.label : current.label}</p>
             <h1>{heading}</h1>
             <p className="adm-build">
               {HOSTING_LABEL} ·{" "}
@@ -654,9 +667,10 @@ function Dashboard() {
             onCategoryChange={setFormCategory}
             onCancel={() => {
               const fromReview = Boolean(reviewing);
+              const back = listSection(editing?.category);
               setEditing(null);
               setReviewing(null);
-              setSection(fromReview ? "submissions" : "offers");
+              setSection(fromReview ? "submissions" : back);
             }}
             onSaved={async (mode, category) => {
               refreshPublicSite();
@@ -668,14 +682,15 @@ function Dashboard() {
               setEditing(null);
               setReviewing(null);
               await loadAll();
-              setSection("offers");
+              setSection(listSection(category));
             }}
           />
         )}
-        {(section === "offers" || section === "expired") && (
+        {(section === "offers" || section === "tenders" || section === "expired") && (
           <OffersTable
             key={section}
             mode={section === "expired" ? "expired" : "active"}
+            tenders={section === "tenders"}
             announcements={announcements}
             loading={loading}
             onDelete={deleteAnnouncement}
@@ -906,7 +921,7 @@ function DashboardHome({
 }: {
   archive: StatsArchive | null;
   onArchiveChange: (value: StatsArchive) => void;
-  stats: { open: number; expired: number; hidden: number; views: number; applies: number; messages: number };
+  stats: { openJobs: number; openTenders: number; openOthers: number; expired: number; expiredTenders: number; hidden: number; views: number; applies: number; messages: number };
   announcements: Announcement[];
   messages: ContactMessage[];
   loading: boolean;
@@ -917,9 +932,23 @@ function DashboardHome({
     .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))
     .slice(0, 5);
   const [fixing, setFixing] = useState(false);
-  const cards = [
-    { label: "Offres en ligne", value: stats.open, icon: BriefcaseBusiness, tone: "blue" },
-    { label: "Offres expirées", value: stats.expired, icon: CalendarClock, tone: "amber" },
+  const plural = (count: number, one: string, many: string) => `${count.toLocaleString("fr-FR")} ${count > 1 ? many : one}`;
+  const cards: Array<{ label: string; value: number; icon: typeof LayoutDashboard; tone: string; detail?: string; editable?: boolean }> = [
+    {
+      label: "Offres d’emploi en ligne",
+      value: stats.openJobs,
+      icon: BriefcaseBusiness,
+      tone: "blue",
+      detail: stats.openOthers > 0 ? `+ ${plural(stats.openOthers, "annonce", "annonces")}` : undefined,
+    },
+    { label: "Appels d’offres en ligne", value: stats.openTenders, icon: FileText, tone: "violet" },
+    {
+      label: "Offres expirées",
+      value: stats.expired,
+      icon: CalendarClock,
+      tone: "amber",
+      detail: stats.expiredTenders > 0 ? `dont ${plural(stats.expiredTenders, "appel d’offres", "appels d’offres")}` : undefined,
+    },
     { label: "Consultations d’offres", value: stats.views, icon: Eye, tone: "green", editable: true },
     { label: "Clics « Postuler »", value: stats.applies, icon: MousePointerClick, tone: "blue" },
     { label: "Messages reçus", value: stats.messages, icon: Mail, tone: "violet" },
@@ -928,7 +957,7 @@ function DashboardHome({
   return (
     <>
       <section className="adm-kpis" aria-label="Indicateurs">
-        {cards.map(({ label, value, icon: Icon, tone, editable }) => (
+        {cards.map(({ label, value, icon: Icon, tone, detail, editable }) => (
           <article key={label} className={`adm-kpi adm-kpi-${tone}`}>
             {editable && archive && (
               <button type="button" className="adm-kpi-edit" title="Corriger les totaux" aria-label="Corriger les totaux" onClick={() => setFixing((value) => !value)}>
@@ -941,6 +970,7 @@ function DashboardHome({
             <div>
               <strong>{loading ? "—" : value.toLocaleString("fr-FR")}</strong>
               <span>{label}</span>
+              {!loading && detail && <small>{detail}</small>}
             </div>
           </article>
         ))}
@@ -1315,6 +1345,7 @@ const STATUS_LABELS: Record<OfferStatus, string> = {
 
 function OffersTable({
   mode,
+  tenders,
   announcements,
   loading,
   onDelete,
@@ -1328,6 +1359,7 @@ function OffersTable({
   onEdit,
 }: {
   mode: "active" | "expired";
+  tenders: boolean; // rubrique « Appels d’offres »
   announcements: Announcement[];
   loading: boolean;
   onDelete: (item: Announcement) => void;
@@ -1344,7 +1376,7 @@ function OffersTable({
   // Offres expirées : toutes celles dont la date limite est passée (encore visibles 24 h, ou déjà retirées).
   const [filter, setFilter] = useState<"all" | "grace" | "hidden">("all");
   const needle = query.trim().toLowerCase();
-  const scoped = announcements.filter((item) => (mode === "expired" ? offerStatus(item) !== "open" : offerStatus(item) === "open"));
+  const scoped = announcements.filter((item) => (mode === "expired" ? offerStatus(item) !== "open" : offerStatus(item) === "open" && isTender(item) === tenders));
   const rows = scoped.filter((item) => {
     if (mode === "expired" && filter !== "all" && offerStatus(item) !== filter) return false;
     return decodeEntities(`${item.title} ${item.company} ${item.location} ${item.category}`).toLowerCase().includes(needle);
@@ -1408,10 +1440,10 @@ function OffersTable({
           <Search size={16} />
           <input
             type="search"
-            placeholder="Rechercher une offre…"
+            placeholder={tenders ? "Rechercher un appel d’offres…" : "Rechercher une offre…"}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Rechercher une offre"
+            aria-label={tenders ? "Rechercher un appel d’offres" : "Rechercher une offre"}
           />
         </label>
         {mode === "expired" && rows.length > 0 && (
@@ -1453,7 +1485,7 @@ function OffersTable({
       {loading && announcements.length === 0 ? (
         <EmptyState text="Chargement…" />
       ) : rows.length === 0 ? (
-        <EmptyState text={mode === "expired" ? "Aucune offre expirée." : "Aucune offre ne correspond."} />
+        <EmptyState text={mode === "expired" ? "Aucune offre expirée." : tenders ? "Aucun appel d’offres ne correspond." : "Aucune offre ne correspond."} />
       ) : (
         <div className="adm-table-wrap">
           <table className={`adm-table${bulk ? " is-bulk" : ""}`}>

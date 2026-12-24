@@ -327,8 +327,8 @@ html.is-scrolled .pub-header { background: rgba(255, 255, 255, .98); box-shadow:
 }
 
 /* ----- Admin : 5 indicateurs (dont les clics « Postuler ») ----- */
-.adm-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (max-width: 1240px) { .adm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.adm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.adm-kpi > div > small { color: var(--adm-muted); display: block; font-size: 12px; margin-top: 2px; }
 @media (max-width: 760px) { .adm-kpis { grid-template-columns: 1fr 1fr; } }
 
 /* =====================================================================
