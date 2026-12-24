@@ -4,7 +4,9 @@
 .voeux::backdrop { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); background: rgba(7, 18, 38, .6); }
 .voeux-card { background: #0b1f44; border-radius: 22px; box-shadow: 0 30px 80px rgba(4, 12, 30, .5); color: #fff; max-height: calc(100dvh - 32px); overflow: auto; position: relative; text-align: center; }
 .voeux-card img { display: block; height: auto; width: 100%; -webkit-mask-image: linear-gradient(#000 74%, transparent); mask-image: linear-gradient(#000 74%, transparent); }
-.voeux .pub-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.voeux-close { align-items: center; background: #0b1f44; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; color: #fff; cursor: pointer; display: flex; height: 44px; justify-content: center; padding: 0; position: absolute; right: 12px; top: 12px; width: 44px; }
+.voeux-close:hover { background: #fff; color: #0b1f44; }
+.voeux :is(.voeux-close, .pub-btn):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .voeux-text { padding: 4px 26px 30px; }
 .voeux .voeux-text h2 { color: #fff; font-family: "Space Grotesk", sans-serif; font-size: clamp(38px, 11vw, 52px); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; margin: 0 0 12px; }
 .voeux .voeux-text h2 em { color: #f5b800; font-style: normal; }

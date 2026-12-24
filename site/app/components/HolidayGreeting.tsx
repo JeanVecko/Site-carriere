@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import Link from "./Link";
 import "../fetes.css";
 
@@ -22,7 +22,8 @@ function alreadySeen() {
 
 /**
  * Carte de vœux sur la page d'accueil : juste après l'écran d'accueil. Elle reste ouverte tant que le visiteur n'a pas cliqué
- * sur « Voir les offres » (ni croix, ni Échap, ni clic à côté) ; après ce clic, il ne la revoit plus.
+ * sur « Voir les offres » ou sur la croix (rester sur l'accueil) ; Échap et un clic à côté ne la ferment pas.
+ * Après l'un de ces deux clics, il ne la revoit plus.
  */
 export default function HolidayGreeting() {
   const [show, setShow] = useState(false);
@@ -68,6 +69,9 @@ export default function HolidayGreeting() {
       <div className="voeux-card">
         {/* eslint-disable-next-line @next/next/no-img-element -- image statique déjà compressée */}
         <img src={IMAGE} width={880} height={440} alt="Des collègues fêtent Noël près d’un sapin" />
+        <button type="button" className="voeux-close" onClick={accept} aria-label="Fermer et rester sur l’accueil">
+          <X size={22} aria-hidden="true" />
+        </button>
         <div className="voeux-text">
           <h2 id="voeux-title">Joyeux <em>Noël</em></h2>
           <p>Paix, santé et réussite à vous et à vos proches.</p>
