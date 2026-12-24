@@ -1803,12 +1803,12 @@ function EmailAlertTest() {
     }
   }
 
-  // Essai de Brevo, le service qui envoie les alertes emploi : un seul e-mail, vers la boîte de l’administrateur.
-  async function runBrevoTest() {
+  // Essai d’un service qui envoie les alertes emploi : un seul e-mail, vers la boîte de l’administrateur.
+  async function runServiceTest(service: "brevo" | "mailjet", label: string) {
     setState({ status: "pending", text: "" });
     try {
-      const result = await apiRequest<{ to: string; from: string }>("/admin/test-brevo", { method: "POST", headers: adminHeaders() });
-      setState({ status: "ok", text: `Essai envoyé par Brevo à ${result.to}, depuis ${result.from}. Vérifiez aussi le dossier Spam.` });
+      const result = await apiRequest<{ to: string; from: string }>(`/admin/test-${service}`, { method: "POST", headers: adminHeaders() });
+      setState({ status: "ok", text: `Essai envoyé par ${label} à ${result.to}, depuis ${result.from}. Vérifiez aussi le dossier Spam.` });
     } catch (error) {
       setState({ status: "error", text: error instanceof Error ? error.message : "Envoi impossible." });
     }
@@ -1823,8 +1823,11 @@ function EmailAlertTest() {
       <button type="button" className="adm-btn adm-btn-ghost" onClick={runTest} disabled={state.status === "pending"}>
         <Mail size={16} /> {state.status === "pending" ? "Envoi…" : "Tester l’alerte e-mail"}
       </button>
-      <button type="button" className="adm-btn adm-btn-ghost" onClick={runBrevoTest} disabled={state.status === "pending"}>
+      <button type="button" className="adm-btn adm-btn-ghost" onClick={() => runServiceTest("brevo", "Brevo")} disabled={state.status === "pending"}>
         <Mail size={16} /> Tester Brevo
+      </button>
+      <button type="button" className="adm-btn adm-btn-ghost" onClick={() => runServiceTest("mailjet", "Mailjet")} disabled={state.status === "pending"}>
+        <Mail size={16} /> Tester Mailjet
       </button>
       {state.status === "ok" && (
         <p className="adm-alert adm-alert-success" role="status">
@@ -1966,9 +1969,9 @@ type AlertStats = {
   confirmed: number;
   pending: number;
   daily_limit: number;
-  today?: { alerts: number; service: number; quota: number; alerts_left: number; brevo?: number; brevo_quota?: number };
+  today?: { alerts: number; service: number; quota: number; alerts_left: number; brevo?: number; brevo_quota?: number; mailjet?: number; mailjet_quota?: number };
   running: boolean;
-  last_run: { started_at?: string; finished_at?: string; checked?: number; sent?: number; failed?: number; limited?: boolean; error?: string; brevo_error?: string } | null;
+  last_run: { started_at?: string; finished_at?: string; checked?: number; sent?: number; failed?: number; limited?: boolean; error?: string; brevo_error?: string; mailjet_error?: string } | null;
 };
 
 // Alertes emploi des visiteurs : nombre d'abonnés et envoi manuel (l'envoi automatique a lieu chaque matin).
@@ -2020,7 +2023,9 @@ function AlertsPanel() {
             {stats.today.alerts > 1 ? "s" : ""}, {stats.today.service} autre{stats.today.service > 1 ? "s" : ""}).
             {" "}Une réserve est gardée pour les mots de passe, confirmations et candidatures.
             {stats.today.brevo_quota ? ` Alertes parties par Brevo : ${stats.today.brevo ?? 0} sur ${stats.today.brevo_quota}.` : ""}
-            {run?.brevo_error ? ` Brevo a refusé un envoi, la suite est passée par Resend : ${run.brevo_error}` : ""}
+            {stats.today.mailjet_quota ? ` Par Mailjet : ${stats.today.mailjet ?? 0} sur ${stats.today.mailjet_quota}.` : ""}
+            {run?.brevo_error ? ` Dernière erreur de Brevo : ${run.brevo_error}` : ""}
+            {run?.mailjet_error ? ` Dernière erreur de Mailjet : ${run.mailjet_error}` : ""}
           </p>
         )}
       </div>

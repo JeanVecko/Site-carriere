@@ -78,8 +78,9 @@ export default function LegalPage() {
           supprime définitivement votre adresse et vos critères.
         </p>
         <p>
-          Nos e-mails sont envoyés par deux prestataires : Resend (États-Unis) et, pour les alertes emploi, Brevo
-          (France). Ils reçoivent votre adresse et le contenu de l’e-mail, uniquement pour vous l’envoyer.
+          Nos e-mails sont envoyés par trois prestataires : Resend (États-Unis) et, pour les alertes emploi, Brevo
+          et Mailjet (France). Chacun reçoit seulement, pour les e-mails qu’il envoie, votre adresse et le contenu du
+          message.
         </p>
         <p>
           La fréquentation du site est mesurée de façon anonyme et sans cookies (nombre de visites et de

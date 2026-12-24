@@ -614,6 +614,47 @@ async function sendWithBrevo({ apiKey, sender }, { to, subject, text, html, repl
   }
 }
 
+// Mailjet : deuxième service réservé aux alertes emploi (offre gratuite : 200 e-mails par jour), utilisé quand Brevo a
+// atteint sa limite du jour. Actif seulement si MAILJET_API_KEY et MAILJET_SECRET_KEY sont définis ; l'expéditeur est
+// celui de Brevo, sauf MAILJET_FROM, et son domaine doit aussi être validé chez Mailjet.
+const MAILJET_DAILY_LIMIT = Number(process.env.MAILJET_DAILY_LIMIT || 190);
+function mailjetConfiguration() {
+  const sender = String(process.env.MAILJET_FROM || process.env.BREVO_FROM || '').match(/^\s*(?:"?([^"<]*?)"?\s*<)?([^\s<>]+@[^\s<>]+?)>?\s*$/);
+  if (!process.env.MAILJET_API_KEY || !process.env.MAILJET_SECRET_KEY || !sender) return null;
+  return {
+    credentials: Buffer.from(`${process.env.MAILJET_API_KEY.trim()}:${process.env.MAILJET_SECRET_KEY.trim()}`).toString('base64'),
+    sender: { name: sender[1] || 'Carrières RDC', email: sender[2] },
+  };
+}
+
+async function sendWithMailjet({ credentials, sender }, { to, subject, text, html, replyTo, headers }) {
+  const result = await fetch('https://api.mailjet.com/v3.1/send', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${credentials}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      Messages: [{
+        From: { Email: sender.email, Name: sender.name },
+        To: [{ Email: to }],
+        Subject: subject,
+        TextPart: text,
+        HTMLPart: html,
+        TrackOpens: 'disabled', // pas de suivi des abonnés : les liens restent ceux du site
+        TrackClicks: 'disabled',
+        ...(replyTo ? { ReplyTo: { Email: replyTo } } : {}),
+        ...(headers ? { Headers: headers } : {}),
+      }],
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const detail = await result.text().catch(() => '');
+  // Mailjet donne aussi un état par message : une erreur peut s'y trouver même avec une réponse 200.
+  if (!result.ok || /"Status"\s*:\s*"error"/i.test(detail)) {
+    const error = new Error(`Mailjet a refusé l’envoi (${result.status}) ${detail.slice(0, 300)}`);
+    error.status = result.ok ? 400 : result.status;
+    throw error;
+  }
+}
+
 // Offre gratuite de Resend : 100 e-mails par jour, partagés entre les alertes et tout le reste. Une réserve est gardée
 // pour les e-mails de service (mot de passe, confirmations, candidatures, recruteurs) ; les alertes prennent ce qui reste.
 const EMAIL_DAILY_QUOTA = Number(process.env.EMAIL_DAILY_QUOTA || 100);
@@ -631,7 +672,7 @@ async function countEmail(kind) {
 async function emailsSentToday() {
   const rows = (await pool.query(`SELECT kind, sent FROM email_daily_counts WHERE day = ${EMAIL_DAY_SQL}`)).rows;
   const sent = (kind) => Number(rows.find((row) => row.kind === kind)?.sent || 0);
-  return { alerts: sent('alerte'), service: sent('service'), brevo: sent('alerte-brevo') };
+  return { alerts: sent('alerte'), service: sent('service'), brevo: sent('alerte-brevo'), mailjet: sent('alerte-mailjet') };
 }
 
 // Nombre d'alertes encore possibles aujourd'hui, sans toucher à la réserve.
@@ -2887,26 +2928,31 @@ app.post('/api/admin/test-email', requireAdmin, async (_request, response) => {
   }
 });
 
-// Essai de Brevo : un seul e-mail, vers la boîte de l'administrateur, sans repli sur Resend.
-app.post('/api/admin/test-brevo', requireAdmin, async (_request, response) => {
+// Essai d'un service d'alertes : un seul e-mail, vers la boîte de l'administrateur, sans repli sur un autre service.
+async function testAlertService(response, { label, variables, kind, configuration, send }) {
   const to = process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL;
-  const brevo = brevoConfiguration();
-  if (!brevo) return response.status(409).json({ error: 'Brevo n’est pas configuré : ajoutez BREVO_API_KEY et BREVO_FROM dans Render.' });
-  const text = 'Ceci est un essai de l’envoi des alertes emploi par Brevo. Si vous le recevez, Brevo fonctionne. Répondez à cet e-mail pour vérifier que les réponses arrivent aussi.';
+  if (!configuration) return response.status(409).json({ error: `${label} n’est pas configuré : ajoutez ${variables} dans Render.` });
+  const text = `Ceci est un essai de l’envoi des alertes emploi par ${label}. Si vous le recevez, ${label} fonctionne. Répondez à cet e-mail pour vérifier que les réponses arrivent aussi.`;
   try {
-    await sendWithBrevo(brevo, {
+    await send(configuration, {
       to,
       replyTo: process.env.CONTACT_REPLY_TO || process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
-      subject: 'Essai des alertes emploi par Brevo — Carrières RDC',
+      subject: `Essai des alertes emploi par ${label} — Carrières RDC`,
       text,
       html: emailLayoutHtml(`<p>${text}</p>`, 'E-mail d’essai envoyé depuis l’administration.'),
     });
-    await countEmail('alerte-brevo');
-    response.json({ ok: true, to, from: brevo.sender.email });
+    await countEmail(kind);
+    response.json({ ok: true, to, from: configuration.sender.email });
   } catch (error) {
-    response.status(502).json({ error: `Envoi impossible depuis ${brevo.sender.email}. Détail : ${error.message}` });
+    response.status(502).json({ error: `Envoi impossible depuis ${configuration.sender.email}. Détail : ${error.message}` });
   }
-});
+}
+app.post('/api/admin/test-brevo', requireAdmin, (_request, response) => testAlertService(response, {
+  label: 'Brevo', variables: 'BREVO_API_KEY et BREVO_FROM', kind: 'alerte-brevo', configuration: brevoConfiguration(), send: sendWithBrevo,
+}));
+app.post('/api/admin/test-mailjet', requireAdmin, (_request, response) => testAlertService(response, {
+  label: 'Mailjet', variables: 'MAILJET_API_KEY et MAILJET_SECRET_KEY', kind: 'alerte-mailjet', configuration: mailjetConfiguration(), send: sendWithMailjet,
+}));
 
 app.get('/api/messages', requireAdmin, async (_request, response) => {
   const result = await pool.query('SELECT id, name, email, subject, message, created_at, reply, replied_at, read_at FROM messages ORDER BY created_at DESC');
@@ -3037,14 +3083,17 @@ async function sendAlertDigests() {
   const run = { started_at: new Date().toISOString(), checked: 0, sent: 0, failed: 0, limited: false };
   const today = await emailsSentToday();
   let budget = alertBudget(today); // alertes possibles par Resend
-  const brevo = brevoConfiguration();
-  let brevoBudget = brevo ? Math.max(0, BREVO_DAILY_LIMIT - today.brevo) : 0; // passe à 0 si Brevo ne répond plus
-  let brevoRefusals = 0;
+  // Services réservés aux alertes, dans l'ordre d'utilisation ; leur budget passe à 0 s'ils ne répondent plus.
+  const services = [
+    { name: 'brevo', label: 'Brevo', configuration: brevoConfiguration(), send: sendWithBrevo, limit: BREVO_DAILY_LIMIT },
+    { name: 'mailjet', label: 'Mailjet', configuration: mailjetConfiguration(), send: sendWithMailjet, limit: MAILJET_DAILY_LIMIT },
+  ].filter((service) => service.configuration)
+    .map((service) => ({ ...service, budget: Math.max(0, service.limit - today[service.name]), refusals: 0 }));
   const subscribers = (await pool.query(
     'SELECT * FROM alert_subscriptions WHERE confirmed_at IS NOT NULL ORDER BY last_sent_at ASC NULLS FIRST LIMIT 2000'
   )).rows;
   for (const alert of subscribers) {
-    if (brevoBudget <= 0 && budget <= 0) { run.limited = true; break; }
+    if (budget <= 0 && services.every((service) => service.budget <= 0)) { run.limited = true; break; }
     run.checked += 1;
     const since = alert.last_sent_at || alert.confirmed_at;
     const offers = (await pool.query(
@@ -3109,25 +3158,30 @@ async function sendAlertDigests() {
         headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
       };
       let delivered = false;
-      if (brevoBudget > 0) {
+      let refusal = null;
+      for (const service of services) {
+        if (service.budget <= 0) continue;
         try {
-          await sendWithBrevo(brevo, message);
-          await countEmail('alerte-brevo');
-          brevoBudget -= 1;
-          brevoRefusals = 0;
-          run.brevo = (run.brevo || 0) + 1;
-          delivered = true;
+          await service.send(service.configuration, message);
         } catch (error) {
-          // 400 : souvent une seule adresse refusée ; trois de suite, ou toute autre erreur : Brevo est mis de côté.
-          brevoRefusals += 1;
-          if (error.status !== 400 || brevoRefusals >= 3) brevoBudget = 0;
-          run.brevo_error = error.message;
-          console.error('Alerte refusée par Brevo, essai par Resend :', error.message);
+          // 400 : souvent une seule adresse refusée ; trois de suite, ou toute autre erreur : le service est mis de côté.
+          service.refusals += 1;
+          if (error.status !== 400 || service.refusals >= 3) service.budget = 0;
+          run[`${service.name}_error`] = error.message;
+          console.error(`Alerte refusée par ${service.label}, essai par le service suivant :`, error.message);
           if (!error.status) throw error; // sans réponse, l'e-mail est peut-être parti : pas de second envoi
-          if (budget <= 0) throw error;
+          refusal = error;
+          continue;
         }
+        await countEmail(`alerte-${service.name}`);
+        service.budget -= 1;
+        service.refusals = 0;
+        run[service.name] = (run[service.name] || 0) + 1;
+        delivered = true;
+        break;
       }
       if (!delivered) {
+        if (budget <= 0) throw refusal;
         await sendTransactionalEmail(message);
         budget -= 1;
       }
@@ -3198,8 +3252,8 @@ app.get('/api/alerts/stats', requireAdmin, async (_request, response) => {
   const today = await emailsSentToday();
   response.json({
     ...counts,
-    daily_limit: Math.min(ALERT_DAILY_LIMIT, EMAIL_DAILY_QUOTA - EMAIL_SERVICE_RESERVE) + (brevoConfiguration() ? BREVO_DAILY_LIMIT : 0),
-    today: { ...today, quota: EMAIL_DAILY_QUOTA, alerts_left: alertBudget(today), brevo_quota: brevoConfiguration() ? BREVO_DAILY_LIMIT : 0 },
+    daily_limit: Math.min(ALERT_DAILY_LIMIT, EMAIL_DAILY_QUOTA - EMAIL_SERVICE_RESERVE) + (brevoConfiguration() ? BREVO_DAILY_LIMIT : 0) + (mailjetConfiguration() ? MAILJET_DAILY_LIMIT : 0),
+    today: { ...today, quota: EMAIL_DAILY_QUOTA, alerts_left: alertBudget(today), brevo_quota: brevoConfiguration() ? BREVO_DAILY_LIMIT : 0, mailjet_quota: mailjetConfiguration() ? MAILJET_DAILY_LIMIT : 0 },
     running: alertRunInProgress,
     last_run: lastAlertRun,
   });
