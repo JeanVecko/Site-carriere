@@ -1,0 +1,14 @@
+/* Carte de vœux de la page d'accueil (components/HolidayGreeting.tsx). */
+.voeux { background: none; border: 0; margin: auto; max-height: calc(100dvh - 32px); max-width: 460px; overflow: visible; padding: 0; width: calc(100% - 32px); }
+.voeux[open] { animation: voeux-in .45s cubic-bezier(.2, .8, .3, 1) both; }
+.voeux::backdrop { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); background: rgba(7, 18, 38, .6); }
+.voeux-card { background: #0b1f44; border-radius: 22px; box-shadow: 0 30px 80px rgba(4, 12, 30, .5); color: #fff; max-height: calc(100dvh - 32px); overflow: auto; position: relative; text-align: center; }
+.voeux-card img { display: block; height: auto; width: 100%; -webkit-mask-image: linear-gradient(#000 74%, transparent); mask-image: linear-gradient(#000 74%, transparent); }
+.voeux .pub-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.voeux-text { padding: 4px 26px 30px; }
+.voeux .voeux-text h2 { color: #fff; font-family: "Space Grotesk", sans-serif; font-size: clamp(38px, 11vw, 52px); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; margin: 0 0 12px; }
+.voeux .voeux-text h2 em { color: #f5b800; font-style: normal; }
+.voeux .voeux-text p { color: #dfe7f5; font-size: 17px; line-height: 1.5; margin: 0; text-wrap: balance; }
+.voeux .voeux-text .voeux-sign { color: #a9bad6; font-size: 14px; margin: 8px 0 22px; }
+@keyframes voeux-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .voeux[open] { animation: none; } }
