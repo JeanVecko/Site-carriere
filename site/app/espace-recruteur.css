@@ -1,0 +1,24 @@
+/* Espace recruteur connecté : même coque que l'administration (menu, cartes, graphiques).
+   Les rubriques existantes (.rec-card, tableaux, formulaires) reprennent ici l'allure des cartes .adm-card. */
+.rcs .adm-topbar .adm-build { overflow-wrap: anywhere; }
+.rcs .rec-card { border-color: var(--adm-border); border-radius: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); margin-bottom: 0; }
+.rcs .rec-modal { border-radius: 16px; }
+.rcs-section { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.rcs-section[hidden] { display: none; }
+.rcs-start { align-items: center; display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; }
+.rcs-start h2 { font-size: 18px; margin: 0; }
+.rcs-start p { color: var(--adm-muted); font-size: 14px; line-height: 1.5; margin: 4px 0 0; max-width: 62ch; }
+.rcs .rcs-tasks th:first-child { width: 52%; }
+.rcs .rcs-tasks th:nth-child(2) { width: 24%; }
+.rcs .rcs-tasks th:last-child { width: 24%; }
+.rcs .rec-actions { white-space: normal; }
+.rcs .rec-table .rec-actions { min-width: 250px; }
+.rcs .rec-table .rec-actions .pub-btn { margin: 3px 0 3px 6px; }
+.tdb-dot.is-cat-4 { background: var(--viz-muted); }
+.tdb-arc.is-4 { stroke: var(--viz-muted); }
+@media (max-width: 760px) {
+  .rcs .rec-table .rec-actions .pub-btn { margin: 3px 6px 3px 0; }
+  .rcs-start .adm-btn { min-height: 44px; width: 100%; }
+}
+/* Champ technique invisible de l'éditeur : sans ces limites, il élargissait la page du formulaire. */
+.rcs .desc-editor-value { left: 0; min-height: 0; min-width: 0; padding: 0; width: 1px; }

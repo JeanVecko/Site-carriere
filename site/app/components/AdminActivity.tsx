@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { adminHeaders, apiRequest, formatDate, type Announcement } from "../lib/api";
 
-/* Graphiques principaux du tableau de bord admin (SVG, aucune dépendance) :
+/* Graphiques principaux des tableaux de bord admin et recruteur (SVG, aucune dépendance) :
    courbe des consultations et des clics « Postuler », anneau des publications par catégorie. */
 
 type Period = "24h" | "7d" | "30d" | "12m";
@@ -62,7 +62,7 @@ function smoothPath(points: Array<[number, number]>): string {
 }
 
 /** Consultations et clics dans le temps. `ready` : les données du tableau de bord sont chargées (recharge aussi la courbe). */
-export function ActivityChart({ ready }: { ready: boolean }) {
+export function ActivityChart({ ready, path = "/admin/stats/activity", headers = adminHeaders }: { ready: boolean; path?: string; headers?: () => Record<string, string> }) {
   const [period, setPeriod] = useState<Period>("30d");
   const [data, setData] = useState<Activity | null>(null);
   const [failed, setFailed] = useState(false);
@@ -74,7 +74,7 @@ export function ActivityChart({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (!ready) return;
     let current = true;
-    apiRequest<Activity>(`/admin/stats/activity?period=${period}`, { headers: adminHeaders() })
+    apiRequest<Activity>(`${path}?period=${period}`, { headers: headers() })
       .then((result) => {
         if (!current) return;
         setData(result);
@@ -84,7 +84,7 @@ export function ActivityChart({ ready }: { ready: boolean }) {
     return () => {
       current = false;
     };
-  }, [period, ready]);
+  }, [period, ready, path, headers]);
 
   // Largeur réelle : les textes gardent leur taille sur téléphone.
   useEffect(() => {
@@ -265,10 +265,16 @@ const CATEGORIES = [
 
 /** Anneau : publications en ligne par catégorie. */
 export function CategoryDonut({ items }: { items: Announcement[] }) {
+  const parts = CATEGORIES.map((entry) => ({ label: entry.label, count: items.filter((item) => item.category === entry.category).length }));
+  return <Donut parts={parts} center="en ligne" empty="Aucune publication en ligne." />;
+}
+
+/** Anneau de 4 parts au plus, avec sa légende chiffrée. */
+export function Donut({ parts: list, center, empty = "Aucune donnée." }: { parts: Array<{ label: string; count: number }>; center: string; empty?: string }) {
   const [active, setActive] = useState<number | null>(null);
-  const parts = CATEGORIES.map((entry, slot) => ({ ...entry, slot: slot + 1, count: items.filter((item) => item.category === entry.category).length }));
+  const parts = list.map((entry, index) => ({ ...entry, slot: index + 1 }));
   const total = parts.reduce((sum, part) => sum + part.count, 0);
-  if (total === 0) return <p className="adm-empty">Aucune publication en ligne.</p>;
+  if (total === 0) return <p className="adm-empty">{empty}</p>;
 
   const radius = 80;
   const length = 2 * Math.PI * radius;
@@ -304,7 +310,7 @@ export function CategoryDonut({ items }: { items: Announcement[] }) {
         </svg>
         <div className="tdb-donut-center">
           <strong>{number(focus ? focus.count : total)}</strong>
-          <span>{focus ? focus.label : "en ligne"}</span>
+          <span>{focus ? focus.label : center}</span>
         </div>
       </div>
       <ul>

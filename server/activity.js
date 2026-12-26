@@ -1,4 +1,4 @@
-// Activité du site pour le tableau de bord admin : consultations d'offres et clics « Postuler » dans le temps.
+// Activité du site (tableau de bord admin) ou des seules offres d'une entreprise (espace recruteur) : consultations d'offres et clics « Postuler » dans le temps.
 // Lit seulement le journal anonyme announcement_events ; heures et jours de Kinshasa (UTC+1, sans heure d'été).
 const KINSHASA_MS = 60 * 60 * 1000;
 const PERIODS = {
@@ -22,15 +22,17 @@ export function activityBuckets(period, now = Date.now()) {
 
 const startOf = (bucket) => new Date(Date.parse(`${bucket.length === 7 ? `${bucket}-01T00` : bucket.length === 10 ? `${bucket}T00` : bucket}:00:00Z`) - KINSHASA_MS);
 
-export async function siteActivity(pool, period, now = Date.now()) {
+export async function siteActivity(pool, period, now = Date.now(), organizationId = null) {
   const { format, length } = PERIODS[period];
   const buckets = activityBuckets(period, now);
   const [rows, first] = await Promise.all([
     pool.query(
       `SELECT to_char(created_at AT TIME ZONE 'Africa/Kinshasa', $2) AS at,
               COUNT(*) FILTER (WHERE kind = 'view')::int AS views, COUNT(*) FILTER (WHERE kind = 'apply')::int AS applies
-       FROM announcement_events WHERE created_at >= $1 GROUP BY 1`,
-      [startOf(buckets[0]), format]
+       FROM announcement_events
+       WHERE created_at >= $1 AND ($3::bigint IS NULL OR announcement_id IN (SELECT id FROM announcements WHERE organization_id = $3::bigint))
+       GROUP BY 1`,
+      [startOf(buckets[0]), format, organizationId]
     ),
     pool.query('SELECT MIN(created_at) AS since FROM announcement_events'),
   ]);
@@ -49,13 +51,16 @@ export async function siteActivity(pool, period, now = Date.now()) {
   };
 }
 
-export function registerActivityRoutes(app, { pool, requireAdmin, flushCounters }) {
-  app.get('/api/admin/stats/activity', requireAdmin, (request, response, next) => {
+export function registerActivityRoutes(app, { pool, requireAdmin, requireRecruiter, flushCounters }) {
+  const answer = (organizationOf) => (request, response, next) => {
     const period = Object.hasOwn(PERIODS, String(request.query.period)) ? String(request.query.period) : '30d';
     flushCounters()
       .catch(() => {})
-      .then(() => siteActivity(pool, period))
+      .then(() => siteActivity(pool, period, Date.now(), organizationOf(request)))
       .then((body) => response.json(body))
       .catch(next);
-  });
+  };
+  app.get('/api/admin/stats/activity', requireAdmin, answer(() => null));
+  // L'entreprise vient du compte connecté, jamais de l'adresse : un recruteur ne voit que ses offres.
+  app.get('/api/recruiter/stats/activity', requireRecruiter, answer((request) => request.user.organization_id));
 }

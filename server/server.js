@@ -4130,7 +4130,7 @@ app.put('/api/admin/settings/public-stats', requireAdmin, safe(async (request, r
   response.json({ settings: value, values: await publicStatsValues() });
 }));
 
-registerActivityRoutes(app, { pool, requireAdmin, flushCounters });
+registerActivityRoutes(app, { pool, requireAdmin, requireRecruiter, flushCounters });
 
 app.get('/api/admin/social/stats', requireAdmin, safe(async (request, response) => {
   await flushCounters().catch(() => {});

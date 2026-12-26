@@ -1,22 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "@/app/components/Link";
 import { useRouter } from "next/navigation";
 import {
   BriefcaseBusiness,
+  ArrowUpRight,
   CalendarPlus,
   CircleCheck,
   Repeat,
   UserCheck,
   Eye,
   FileBarChart,
+  FilePlus2,
   Inbox,
+  LayoutDashboard,
+  RefreshCw,
+  Store,
   KeyRound,
   LogIn,
   LogOut,
-  MousePointerClick,
-  Percent,
   Star,
   TriangleAlert,
   X,
@@ -24,6 +27,10 @@ import {
 import RecruiterSubmissions from "./RecruiterSubmissions";
 import RecruiterCompanyPage from "./RecruiterCompanyPage";
 import RecruiterApplications from "./RecruiterApplications";
+import RecruiterHome from "./RecruiterHome";
+import { AdminThemeButton } from "./ThemeToggle";
+import "../tableau-bord.css";
+import "../espace-recruteur.css";
 import {
   CONTACT_EMAIL,
   FEATURED_PLANS,
@@ -40,7 +47,7 @@ import { alertDialog, confirmDialog } from "./Dialogs";
 
 const AUTH_EVENT = "carrieres-recruteur-auth";
 
-type Offer = {
+export type Offer = {
   id: number | string;
   title: string;
   category: string;
@@ -63,6 +70,34 @@ type Offer = {
   applications_new?: number; // dont pas encore ouvertes
 };
 type Space = { email: string; organization: string; contact: string; applications_enabled?: boolean; offers: Offer[] };
+
+export type RecruiterSection = "dashboard" | "offers" | "publish" | "applications" | "company" | "account";
+// Rubrique ouverte gardée dans l'adresse (/espace-recruteur#candidatures) : liens des e-mails, retour arrière et rechargement.
+const SECTIONS: Array<{ id: RecruiterSection; hash: string; label: string; icon: typeof LayoutDashboard }> = [
+  { id: "dashboard", hash: "", label: "Tableau de bord", icon: LayoutDashboard },
+  { id: "offers", hash: "offres", label: "Mes offres", icon: BriefcaseBusiness },
+  { id: "publish", hash: "publier", label: "Publier une offre", icon: FilePlus2 },
+  { id: "applications", hash: "candidatures", label: "Candidatures", icon: Inbox },
+  { id: "company", hash: "entreprise", label: "Page entreprise", icon: Store },
+  { id: "account", hash: "compte", label: "Mon compte", icon: KeyRound },
+];
+function subscribeHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  window.addEventListener("popstate", callback);
+  return () => {
+    window.removeEventListener("hashchange", callback);
+    window.removeEventListener("popstate", callback);
+  };
+}
+const readSection = (): RecruiterSection => SECTIONS.find((entry) => entry.hash && entry.hash === window.location.hash.slice(1))?.id || "dashboard";
+function openSection(section: RecruiterSection) {
+  const hash = SECTIONS.find((entry) => entry.id === section)!.hash;
+  if (section !== readSection()) {
+    window.history.pushState(null, "", `${window.location.pathname}${window.location.search}${hash ? `#${hash}` : ""}`);
+    window.dispatchEvent(new Event("hashchange"));
+  }
+  window.scrollTo(0, 0);
+}
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
 
@@ -99,11 +134,11 @@ export function useRecruiterToken() {
 const number = (value: number) => Number(value || 0).toLocaleString("fr-FR");
 const rate = (views: number, applies: number) => (views ? `${Math.round((applies / views) * 100)} %` : "—");
 
-/** Espace recruteur : connexion, puis statistiques des offres rattachées à la société. */
-export default function RecruiterSpace() {
+/** Espace recruteur : page de connexion du site (`header`, `footer`), puis espace plein écran comme l'administration. */
+export default function RecruiterSpace({ header, footer }: { header: ReactNode; footer: ReactNode }) {
   const { token, hydrated } = useRecruiterToken();
   const [notice, setNotice] = useState("");
-  if (!hydrated) return <div className="rec-wrap"><p className="rec-muted">Chargement…</p></div>;
+  if (!hydrated) return <div className="adm-loading" />;
   return token ? (
     <RecruiterDashboard
       onExpired={(message) => {
@@ -112,7 +147,13 @@ export default function RecruiterSpace() {
       }}
     />
   ) : (
-    <RecruiterLogin notice={notice} />
+    <>
+      {header}
+      <main>
+        <RecruiterLogin notice={notice} />
+      </main>
+      {footer}
+    </>
   );
 }
 
@@ -176,7 +217,10 @@ function RecruiterLogin({ notice }: { notice: string }) {
 
 function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => void }) {
   const [space, setSpace] = useState<Space | null>(null);
+  const section = useSyncExternalStore(subscribeHash, readSection, () => "dashboard" as RecruiterSection);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState(0); // augmente à chaque « Actualiser » : les graphiques sont relus
   const [requesting, setRequesting] = useState<Offer | null>(null);
   const [extending, setExtending] = useState<Offer | null>(null);
   // Offre à republier : bouton « Republier », ou lien du bilan final (/espace-recruteur?republier=12).
@@ -184,11 +228,15 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("republier");
     if (id && /^\d+$/.test(id)) {
-      const timer = window.setTimeout(() => setRepublishId(id), 0);
+      const timer = window.setTimeout(() => republish(id), 0);
       return () => window.clearTimeout(timer);
     }
   }, []);
 
+  function republish(id: string) {
+    setRepublishId(id);
+    openSection("publish");
+  }
   const clearRepublish = useCallback(() => setRepublishId(null), []);
 
   async function markFilled(offer: Offer) {
@@ -204,6 +252,7 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
   const load = useCallback(async () => {
     try {
       setSpace(await apiRequest<Space>("/recruiter/me", { headers: recruiterHeaders() }));
+      setError("");
     } catch (loadError) {
       const message = loadError instanceof Error ? loadError.message : "Espace indisponible.";
       if (/session|authentification|compte|suspendu|réservé/i.test(message)) return onExpired(message);
@@ -216,7 +265,7 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  if (error) {
+  if (error && !space) {
     return (
       <div className="rec-wrap">
         <p className="rec-alert" role="alert">
@@ -227,50 +276,84 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
   }
   if (!space) return <div className="rec-wrap"><p className="rec-muted">Chargement de votre espace…</p></div>;
 
-  const views = space.offers.reduce((total, offer) => total + Number(offer.views || 0), 0);
-  const applies = space.offers.reduce((total, offer) => total + Number(offer.apply_clicks || 0), 0);
-  const online = space.offers.filter((offer) => !offer.hidden).length;
-  const empty = space.offers.length === 0;
+  const current = SECTIONS.find((entry) => entry.id === section)!;
+  const unseen = space.offers.reduce((total, offer) => total + Number(offer.applications_new || 0), 0);
+  async function refresh() {
+    setLoading(true);
+    await load();
+    setVersion((value) => value + 1);
+    setLoading(false);
+  }
 
   return (
-    <div className="rec-wrap">
-      <div className="rec-head">
-        <div>
-          <span className="rec-eyebrow">Bienvenue</span>
-          <h2>{space.organization}</h2>
-          <p className="rec-muted">
-            Connecté{space.contact ? ` : ${space.contact}` : ""} ({space.email})
+    <div className="adm-shell rcs">
+      <aside className="adm-sidebar">
+        <div className="adm-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element -- logo statique */}
+          <img src="/LOGO/Logo.png" alt="" />
+          <div>
+            <strong>Carrières RDC</strong>
+            <span>Espace recruteur</span>
+          </div>
+        </div>
+        <nav className="adm-nav" aria-label="Espace recruteur">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" className={section === id ? "is-active" : undefined} aria-current={section === id ? "page" : undefined} onClick={() => openSection(id)}>
+              <Icon size={18} />
+              <span>{label}</span>
+              {id === "applications" && unseen > 0 && <em className="adm-badge" title="Nouvelles candidatures">{unseen}</em>}
+            </button>
+          ))}
+        </nav>
+        <div className="adm-sidebar-footer">
+          <Link href="/" target="_blank" title="Voir le site">
+            <ArrowUpRight size={17} /> <span>Voir le site</span>
+          </Link>
+          <AdminThemeButton />
+          <button type="button" onClick={() => setRecruiterToken(null)} aria-label="Déconnexion" title="Déconnexion">
+            <LogOut size={17} /> <span>Déconnexion</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="adm-main">
+        <header className="adm-topbar">
+          <div>
+            <p className="adm-breadcrumb">{space.organization} / {current.label}</p>
+            <h1>{section === "dashboard" ? space.organization : current.label}</h1>
+            <p className="adm-build">Connecté{space.contact ? ` : ${space.contact}` : ""} ({space.email})</p>
+          </div>
+          <div className="adm-topbar-actions">
+            <button type="button" className="adm-btn adm-btn-ghost" onClick={() => void refresh()} disabled={loading}>
+              <RefreshCw size={16} className={loading ? "adm-spin" : undefined} /> Actualiser
+            </button>
+            {section !== "publish" && (
+              <button type="button" className="adm-btn adm-btn-primary" onClick={() => openSection("publish")}>
+                <FilePlus2 size={16} /> Nouvelle offre
+              </button>
+            )}
+          </div>
+        </header>
+
+        {error && (
+          <p className="adm-alert adm-alert-error" role="alert">
+            <TriangleAlert size={16} /> {error}
           </p>
+        )}
+
+        {section === "dashboard" && <RecruiterHome offers={space.offers} applicationsEnabled={Boolean(space.applications_enabled)} version={version} goTo={openSection} />}
+
+        {/* Toujours présent : une offre commencée n'est pas perdue en changeant de rubrique. */}
+        <div className="rcs-section" hidden={section !== "publish"}>
+          <RecruiterSubmissions organization={space.organization} republishId={republishId} onRepublishOpened={clearRepublish} />
         </div>
-        <button type="button" className="pub-btn pub-btn-outline" onClick={() => setRecruiterToken(null)}>
-          <LogOut size={16} /> Déconnexion
-        </button>
-      </div>
 
-      {/* Tableau de bord toujours visible ; sans offre, cases grisées avec un tiret et une phrase d'explication. */}
-      <section className={`rec-kpis${empty ? " is-empty" : ""}`} aria-label="Résultats de vos offres">
-        <div>
-          <BriefcaseBusiness size={20} />
-          <strong>{empty ? "—" : online}</strong>
-          <span>
-            {online > 1 || empty ? "offres en ligne" : "offre en ligne"}
-            {!empty && online < space.offers.length ? ` sur ${space.offers.length}` : ""}
-          </span>
-        </div>
-        <div><Eye size={20} /><strong>{empty ? "—" : number(views)}</strong><span>consultations</span></div>
-        <div><MousePointerClick size={20} /><strong>{empty ? "—" : number(applies)}</strong><span>clics sur « Postuler »</span></div>
-        <div><Percent size={20} /><strong>{empty ? "—" : rate(views, applies)}</strong><span>des visiteurs ont cliqué</span></div>
-      </section>
-      {empty && <p className="rec-muted rec-kpis-hint">Vos statistiques apparaîtront ici dès votre première offre en ligne.</p>}
-
-      {/* Juste après le tableau de bord : l'action principale, publier une offre. */}
-      <RecruiterSubmissions organization={space.organization} republishId={republishId} onRepublishOpened={clearRepublish} />
-
+        {section === "offers" && (
       <section className="rec-card rec-flush">
         <h2 className="rec-card-title">Vos offres</h2>
         {space.offers.length === 0 ? (
           <p className="rec-muted rec-pad">
-            Vous n’avez pas encore d’offre en ligne. Publiez votre première offre avec le bouton « Préparer une offre »
+            Vous n’avez pas encore d’offre en ligne. Publiez votre première offre avec le bouton « Nouvelle offre »
             ci-dessus : vous suivrez ici ses consultations et les clics sur « Postuler ».
           </p>
         ) : (
@@ -348,7 +431,7 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
                         </button>
                       )}
                       {offer.hidden && (
-                        <button type="button" className="pub-btn pub-btn-outline rec-btn-sm" onClick={() => setRepublishId(String(offer.id))}>
+                        <button type="button" className="pub-btn pub-btn-outline rec-btn-sm" onClick={() => republish(String(offer.id))}>
                           <Repeat size={15} /> Republier
                         </button>
                       )}
@@ -361,15 +444,16 @@ function RecruiterDashboard({ onExpired }: { onExpired: (message: string) => voi
         )}
       </section>
 
-      {space.applications_enabled ? (
-        <RecruiterApplications enabled organization={space.organization} offers={space.offers} onChange={() => void load()} />
-      ) : (
-        <ApplicationsActivation organization={space.organization} email={space.email} contact={space.contact} />
-      )}
+        )}
 
-      <RecruiterCompanyPage />
-
-      <PasswordForm />
+        {section === "applications" && (space.applications_enabled ? (
+          <RecruiterApplications key={version} enabled organization={space.organization} offers={space.offers} onChange={() => void load()} />
+        ) : (
+          <ApplicationsActivation organization={space.organization} email={space.email} contact={space.contact} />
+        ))}
+        {section === "company" && <RecruiterCompanyPage />}
+        {section === "account" && <PasswordForm />}
+      </main>
 
       {extending && (
         <ExtensionRequest

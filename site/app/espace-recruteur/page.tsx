@@ -11,18 +11,19 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <>
-      <SiteHeader />
-      <main>
-        <section className="pub-list-hero">
-          <div className="pub-container">
-            <h1>Espace recruteur</h1>
-            <p>Suivez les résultats de vos offres : consultations, clics sur « Postuler » et provenance des candidats.</p>
-          </div>
-        </section>
-        <RecruiterSpace />
-      </main>
-      <SiteFooter />
-    </>
+    <RecruiterSpace
+      header={
+        <>
+          <SiteHeader />
+          <section className="pub-list-hero">
+            <div className="pub-container">
+              <h1>Espace recruteur</h1>
+              <p>Suivez les résultats de vos offres : consultations, clics sur « Postuler » et provenance des candidats.</p>
+            </div>
+          </section>
+        </>
+      }
+      footer={<SiteFooter />}
+    />
   );
 }
