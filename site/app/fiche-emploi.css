@@ -1,0 +1,61 @@
+/* Fiche d'une offre d'emploi (/offre/…) : compléments aux styles existants (public.css, harmonie.css, description.css).
+   Tout est limité à .fe : les annonces et les appels d'offres, qui partagent PublicationPage, ne changent pas. */
+
+/* Bandeau */
+:root .fe .pub-breadcrumb { align-items: center; display: flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+:root .fe .pub-breadcrumb > * { flex: none; }
+:root .fe .pub-breadcrumb-current { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root .fe.oh3 .oh3-panel { min-width: 248px; }
+
+html:not([data-theme="dark"]) .fe.oh2.oh3 .oh3-company a { color: var(--pub-navy); }
+
+/* Cartes alignées sur le bandeau et sur les offres similaires, sans toucher les bords de l'écran */
+.pub-offer.fe { padding-left: 20px; padding-right: 20px; }
+
+/* L'offre en bref */
+.fe-summary h2 { color: var(--pub-dark); font-size: 18px; font-weight: 700; margin: 0 0 16px; }
+.fe-summary .pub-facts-list { display: grid; gap: 18px 24px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.fe-summary .pub-facts-list div { align-content: start; align-items: start; border: 0; padding: 0; }
+.fe-summary .pub-facts-list svg { margin-top: 2px; }
+.fe-summary .pub-facts-list dt { font-size: 13px; }
+.fe-summary .pub-facts-list dd { font-size: 15px; line-height: 1.4; }
+
+/* Description */
+.fe .pub-desc { scroll-margin-top: 90px; }
+.fe .pub-desc :is(p, li) { max-width: 72ch; }
+.fe .pub-desc a { color: var(--pub-navy-2); font-weight: 600; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
+.fe .pub-desc-perks li svg { color: var(--pub-gold); }
+
+.fe .pub-media { margin-top: 0; }
+
+/* Postuler */
+.fe .pub-apply { border-top: 3px solid var(--pub-gold); }
+html[data-theme="dark"] .fe .pub-apply { border-top-color: var(--pub-gold); }
+.fe .pub-apply .pub-btn { min-height: 46px; padding-left: 12px; padding-right: 12px; }
+.fe .pub-btn svg { flex: none; }
+.fe-contact { align-items: center; display: flex; gap: 10px; justify-content: space-between; }
+.fe-contact > span { min-width: 0; }
+.fe-contact small { color: var(--pub-muted); display: block; font-size: 12.5px; }
+.fe-contact strong { color: var(--pub-text); font-weight: 700; overflow-wrap: anywhere; }
+.fe-copy { align-items: center; background: var(--pub-card); border: 1px solid var(--pub-border-strong); border-radius: 8px; color: var(--pub-navy); cursor: pointer; display: inline-flex; flex: none; font: inherit; font-size: 13px; font-weight: 700; gap: 6px; min-height: 40px; padding: 0 11px; }
+.fe-copy:hover { border-color: var(--pub-navy); }
+.fe-apply-notes { font-size: 14px; margin-top: 14px; }
+.fe-apply-notes p { color: var(--pub-muted); margin: 0; }
+.fe-apply-notes strong { color: var(--pub-text); }
+.fe :is(.fe-apply-notes a, .fe-website) { color: var(--pub-navy-2); display: inline-flex; font-weight: 600; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.fe .fe-website { align-items: center; font-size: 14px; gap: 6px; margin: 0 0 14px; overflow-wrap: anywhere; }
+
+/* Partage : quatre boutons réguliers */
+.fe .pub-share-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+.fe .pub-share-buttons :is(a, button) { justify-content: center; min-height: 42px; }
+
+html[data-theme="dark"] .pub-apply-bar.fe { background: var(--pub-card); border-top-color: var(--pub-border); }
+.pub-similar.fe { scroll-margin-top: 90px; }
+
+@media (max-width: 620px) {
+  .pub-offer.fe { gap: 12px; padding-left: 10px; padding-right: 10px; }
+  .fe-summary .pub-facts-list { gap: 14px 12px; grid-template-columns: 1fr 1fr; }
+  .fe-summary .pub-facts-list div { grid-template-columns: 1fr; }
+  .fe-summary .pub-facts-list svg { display: none; }
+  .fe-summary .pub-facts-list dd { font-size: 14.5px; }
+}

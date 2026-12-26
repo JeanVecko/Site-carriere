@@ -14,6 +14,7 @@ import {
   Phone,
   Send,
   ShieldAlert,
+  UsersRound,
 } from "lucide-react";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
@@ -26,6 +27,10 @@ import SaveOffer from "./SaveOffer";
 import CompanyLogo from "./CompanyLogo";
 import OfferDescription from "./OfferDescription";
 import ApplyForm from "./ApplyForm";
+import CopyText from "./CopyText";
+import "../fiche-emploi.css";
+import { similarJobs } from "../lib/similar";
+import { structureDescription } from "../lib/structure";
 import { displayTitle } from "../lib/titles";
 import { citiesOf, cityHref } from "../lib/cities";
 import { seoDescription, seoTitle, shareTitle } from "../lib/seo";
@@ -33,6 +38,7 @@ import { contractHref, CONTRACT_PAGES } from "../lib/contracts";
 import { SOCIAL_NETWORKS } from "./SocialLinks";
 import {
   companyHref,
+  companyLogoUrl,
   API_BASE,
   applyTarget,
   mediaUrl,
@@ -46,6 +52,7 @@ import {
   isExpired,
   paragraphs,
   type Announcement,
+  type Company,
 } from "../lib/api";
 import { fetchAnnouncement, fetchAnnouncements, fetchCompany, SITE_URL } from "../lib/server";
 
@@ -122,8 +129,30 @@ export async function publicationMetadata({ params }: PublicationProps): Promise
   };
 }
 
+// Nombre de postes, seulement s'il est écrit dans l'intitulé (« Auditeurs juniors (2 postes) ») : la base n'a pas ce champ.
+function openingsOf(title: string): number | null {
+  const count = Number(title.match(/(?:^|[^\d.,])(\d{1,3})\s+postes?\b/i)?.[1]);
+  return count > 0 ? count : null;
+}
+
+// Coordonnée de candidature : une adresse web seule s'affiche par son site, tout autre texte reste tel quel.
+function contactCard(contact: string, apply: ApplyTarget | null): { label: string; text: string; copy?: string } {
+  const value = contact.trim();
+  if (apply?.kind === "web" && /^(https?:\/\/|www\.)\S+$/i.test(value)) {
+    try {
+      return { label: "Site de candidature", text: new URL(apply.href).hostname.replace(/^www\./, "") };
+    } catch {
+      return { label: "Site de candidature", text: value };
+    }
+  }
+  if (apply?.kind === "email" && /^\S+@\S+$/.test(value)) return { label: "Adresse e-mail", text: value, copy: value };
+  if ((apply?.kind === "phone" || apply?.kind === "whatsapp") && /^[\d\s+().-]+$/.test(value)) return { label: "Téléphone", text: value, copy: value };
+  return { label: "Contact", text: value };
+}
+
 // Données structurées "JobPosting" : permettent à Google d'afficher l'offre dans sa recherche d'emplois.
-function jobPostingJsonLd(item: Announcement) {
+function jobPostingJsonLd(item: Announcement, company: Company | null) {
+  const openings = openingsOf(decodeEntities(item.title));
   const data: Record<string, unknown> = {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
@@ -137,7 +166,9 @@ function jobPostingJsonLd(item: Announcement) {
       name: decodeEntities(item.company),
       // Page de l'entreprise sur le site, quand sa fiche est publiée.
       ...(item.company_slug ? { sameAs: `${SITE_URL}${companyHref(item.company_slug)}` } : {}),
+      ...(company?.has_logo ? { logo: `${SITE_URL}${companyLogoUrl(company)}` } : {}),
     },
+    ...(openings ? { totalJobOpenings: openings } : {}),
     // Une adresse par ville reconnue (« Kinshasa et Goma » → deux lieux) : Google classe l'offre dans chaque ville.
     // La province (addressRegion) aide Google à classer l’offre dans les recherches par région.
     jobLocation: (citiesOf(item).length
@@ -197,13 +228,17 @@ export default async function PublicationPage({ params, base }: PublicationProps
   // Titre affiché : les titres tout en majuscules passent en minuscules (sigles conservés).
   const shownTitle = displayTitle(title);
 
+  // Sur une offre d'emploi, « Autre » et « Non précisée » n'apprennent rien : ces lignes sont masquées.
+  const contractType = isJob && item.contract_type === "Autre" ? "" : item.contract_type || "";
+  const openings = isJob ? openingsOf(title) : null;
   const facts = [
     { icon: Building2, label: terms.orgLabel, value: decodeEntities(item.company) },
     { icon: MapPin, label: "Lieu", value: decodeEntities(item.location) },
-    { icon: BriefcaseBusiness, label: terms.typeLabel, value: item.contract_type || "" },
+    { icon: BriefcaseBusiness, label: terms.typeLabel, value: contractType },
     { icon: Banknote, label: terms.priceLabel, value: item.salary || "" },
+    { icon: UsersRound, label: "Nombre de postes", value: openings ? String(openings) : "" },
     { icon: CalendarDays, label: "Publiée le", value: formatDate(item.created_at) },
-    { icon: CalendarClock, label: item.category === "Annonce" ? terms.deadlineLabel : "Date d’expiration", value: item.deadline ? formatDate(item.deadline) : "Non précisée" },
+    { icon: CalendarClock, label: item.category === "Appel d’offre" ? "Date d’expiration" : terms.deadlineLabel, value: item.deadline ? formatDate(item.deadline) : isJob ? "" : "Non précisée" },
   ].filter((fact) => fact.value);
 
   // Page de l'entreprise (si sa fiche est publiée) : encadré « À propos de l'employeur ».
@@ -213,7 +248,8 @@ export default async function PublicationPage({ params, base }: PublicationProps
   const itemCities = new Set(citiesOf(item).map((city) => city.slug));
   const relevance = (entry: Announcement) =>
     (citiesOf(entry).some((city) => itemCities.has(city.slug)) ? 2 : 0) + (item.contract_type && entry.contract_type === item.contract_type ? 1 : 0);
-  const similar = (await fetchAnnouncements())
+  const others = await fetchAnnouncements();
+  const similar = isJob ? similarJobs(item, others) : others
     .filter((entry) => entry.category === item.category && String(entry.id) !== String(item.id) && !isExpired(entry))
     .map((entry, index) => ({ entry, index, score: relevance(entry) }))
     .sort((a, b) => b.score - a.score || a.index - b.index)
@@ -230,7 +266,21 @@ export default async function PublicationPage({ params, base }: PublicationProps
         : remaining === 0
           ? { tone: "is-soon", text: `Dernier jour ${terms.actionPhrase}` }
           : { tone: remaining <= 7 ? "is-soon" : "is-open", text: `Plus que ${remaining} jour${remaining > 1 ? "s" : ""} ${terms.actionPhrase}` };
-  const applyLabel = terms.action;
+  const applyLabel = isJob ? "Postuler à cette offre" : terms.action;
+  const contact = contactCard(item.apply_contact || "", apply);
+  const hasGuide = isJob && structureDescription(item.description || "").some((section) => section.kind === "docs");
+  const scope = isJob ? " fe" : ""; // styles propres à la fiche d'une offre d'emploi (fiche-emploi.css)
+  const factsList = (
+    <dl className="pub-facts-list">
+      {facts.map(({ icon: Icon, label, value }) => (
+        <div key={label}>
+          <Icon size={17} aria-hidden="true" />
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   // Entreprise partenaire : le candidat postule sur le site (formulaire, CV), sa candidature va dans l'espace recruteur.
   const onSiteApply = isJob && !expired && Boolean(item.on_site_apply);
   const canApply = !expired && (onSiteApply || Boolean(item.apply_contact));
@@ -246,10 +296,10 @@ export default async function PublicationPage({ params, base }: PublicationProps
       <SiteHeader active={categoryPage.href} />
       <ViewTracker id={String(item.id)} />
       {isJob && !expired && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jobPostingJsonLd(item) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jobPostingJsonLd(item, company) }} />
       )}
 
-      <section className="pub-offer-hero oh2 oh3">
+      <section className={`pub-offer-hero oh2 oh3${scope}`}>
         <div className="pub-container">
           <nav className="pub-breadcrumb pub-breadcrumb-light" aria-label="Fil d’Ariane">
             <Link href="/">Accueil</Link> <span aria-hidden="true">/</span>{" "}
@@ -287,15 +337,20 @@ export default async function PublicationPage({ params, base }: PublicationProps
                     {cityPage ? <Link className="oh3-fact-link" href={cityHref(cityPage.slug)}>{decodeEntities(item.location)}</Link> : decodeEntities(item.location)}
                   </li>
                 )}
-                {item.contract_type && (
+                {contractType && (
                   <li>
                     <BriefcaseBusiness size={16} aria-hidden="true" />{" "}
-                    {contractPage ? <Link className="oh3-fact-link" href={contractHref(contractPage.slug)}>{item.contract_type}</Link> : item.contract_type}
+                    {contractPage ? <Link className="oh3-fact-link" href={contractHref(contractPage.slug)}>{contractType}</Link> : contractType}
                   </li>
                 )}
                 {item.salary && (
                   <li>
                     <Banknote size={16} aria-hidden="true" /> {item.salary}
+                  </li>
+                )}
+                {isJob && item.created_at && (
+                  <li>
+                    <CalendarDays size={16} aria-hidden="true" /> Publiée le {formatDate(item.created_at)}
                   </li>
                 )}
                 {item.deadline && (
@@ -322,10 +377,16 @@ export default async function PublicationPage({ params, base }: PublicationProps
         </div>
       </section>
 
-      <main className="pub-container pub-offer">
+      <main className={`pub-container pub-offer${scope}`}>
         <article className="pub-offer-main">
+          {isJob && (
+            <section className="pub-offer-card fe-summary" aria-labelledby="facts-title">
+              <h2 id="facts-title">L’offre en bref</h2>
+              {factsList}
+            </section>
+          )}
           {/* Description découpée en cartes : présentation, responsabilités, profil, documents… */}
-          {item.description && <OfferDescription text={item.description} defaultTitle={terms.descriptionHeading} />}
+          {item.description && <OfferDescription text={item.description} defaultTitle={terms.descriptionHeading} job={isJob ? { apply: expired ? null : apply } : undefined} />}
 
           {((item.media && item.media.length > 0) || item.source_url) && (
           <section className="pub-offer-card pub-offer-files">
@@ -368,9 +429,9 @@ export default async function PublicationPage({ params, base }: PublicationProps
 
         <aside className="pub-aside">
           <section className="pub-offer-card pub-apply" id="postuler" aria-labelledby="apply-title">
-            <h2 id="apply-title">{applyLabel}</h2>
+            <h2 id="apply-title">{isJob && expired ? "Offre expirée" : applyLabel}</h2>
             <p className="pub-apply-sub">
-              {onSiteApply ? "Candidature directe, gratuite et sans compte : elle est envoyée à l’entreprise." : terms.actionSub}
+              {isJob && expired ? "Cette offre n’accepte plus de candidatures." : onSiteApply ? "Candidature directe, gratuite et sans compte : elle est envoyée à l’entreprise." : terms.actionSub}
             </p>
             {countdown && (
               <p className={`pub-countdown ${countdown.tone}`}>
@@ -381,7 +442,17 @@ export default async function PublicationPage({ params, base }: PublicationProps
               <ApplyForm offerId={item.id!} company={decodeEntities(item.company)} />
             ) : canApply ? (
               <>
-                <div className="pub-apply-contact">{item.apply_contact}</div>
+                {isJob ? (
+                  <div className="pub-apply-contact fe-contact">
+                    <span>
+                      <small>{contact.label}</small>
+                      <strong>{contact.text}</strong>
+                    </span>
+                    {contact.copy && <CopyText text={contact.copy} label={apply?.kind === "email" ? "Copier l’adresse e-mail" : "Copier le numéro"} />}
+                  </div>
+                ) : (
+                  <div className="pub-apply-contact">{item.apply_contact}</div>
+                )}
                 {applyHref && (
                   <a
                     className="pub-btn pub-btn-gold pub-btn-block"
@@ -398,20 +469,25 @@ export default async function PublicationPage({ params, base }: PublicationProps
             ) : (
               !expired && <p className="pub-apply-sub">{terms.noContact}</p>
             )}
+            {isJob && !expired && (item.deadline || hasGuide) && (
+              <div className="fe-apply-notes">
+                {item.deadline && <p>Date limite : <strong>{formatDate(item.deadline)}</strong></p>}
+                {hasGuide && <a href="#consignes">Lire les consignes de candidature</a>}
+              </div>
+            )}
+            {isJob && expired && (
+              <a className="pub-btn pub-btn-outline pub-btn-block" href={similar.length > 0 ? "#similaires" : categoryPage.href}>
+                {similar.length > 0 ? "Voir les offres similaires" : "Voir les offres ouvertes"}
+              </a>
+            )}
           </section>
 
-          <section className="pub-offer-card" aria-labelledby="facts-title">
-            <h3 id="facts-title" className="pub-card-title">En bref</h3>
-            <dl className="pub-facts-list">
-              {facts.map(({ icon: Icon, label, value }) => (
-                <div key={label}>
-                  <Icon size={17} aria-hidden="true" />
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+          {!isJob && (
+            <section className="pub-offer-card" aria-labelledby="facts-title">
+              <h3 id="facts-title" className="pub-card-title">En bref</h3>
+              {factsList}
+            </section>
+          )}
 
           {company && (
             <section className="pub-offer-card pub-employer" aria-labelledby="employer-title">
@@ -430,6 +506,11 @@ export default async function PublicationPage({ params, base }: PublicationProps
                 </div>
               </div>
               <p>{company.description.length > 220 ? `${company.description.slice(0, 220).trim()}…` : company.description}</p>
+              {isJob && /^https?:\/\//i.test(company.website || "") && (
+                <a className="fe-website" href={company.website} target="_blank" rel="noreferrer nofollow">
+                  <ExternalLink size={15} aria-hidden="true" /> {company.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}
+                </a>
+              )}
               <Link className="pub-btn pub-btn-outline pub-btn-block" href={companyHref(company.slug)}>
                 Voir la page{company.offers.length > 1 ? ` et ses ${company.offers.length} offres` : ""}
               </Link>
@@ -438,7 +519,7 @@ export default async function PublicationPage({ params, base }: PublicationProps
 
           <section className="pub-offer-card pub-share" aria-labelledby="share-title">
             <h3 id="share-title" className="pub-card-title">Partager cette {terms.noun === "appel d’offres" ? "publication" : terms.noun}</h3>
-            <ShareButtons url={`${SITE_URL}${canonical}`} title={title} />
+            <ShareButtons url={`${SITE_URL}${canonical}`} title={title} linkedin={isJob} />
           </section>
 
           {/* Mention anti-arnaque : seulement pour les offres d'emploi. Les appels d'offres (frais de dossier) et les
@@ -466,7 +547,7 @@ export default async function PublicationPage({ params, base }: PublicationProps
       </main>
 
       {similar.length > 0 && (
-        <section className="pub-container pub-similar" aria-labelledby="similar-title">
+        <section className={`pub-container pub-similar${scope}`} id={isJob ? "similaires" : undefined} aria-labelledby="similar-title">
           <div className="pub-list-head">
             <h2 id="similar-title">{terms.similarTitle}</h2>
             <Link className="pub-link-btn" href={categoryPage.href}>
@@ -488,7 +569,7 @@ export default async function PublicationPage({ params, base }: PublicationProps
       )}
 
       {canApply && (
-        <div className="pub-apply-bar">
+        <div className={`pub-apply-bar${scope}`}>
           <SaveOffer item={item} />
           <a className="pub-btn pub-btn-gold pub-btn-block" {...ctaProps}>
             <CtaIcon size={16} /> {applyLabel}
