@@ -13,7 +13,7 @@ import AnnouncementTile from "./components/AnnouncementTile";
 import ArticleCard from "./components/ArticleCard";
 import type { Metadata } from "next";
 import { fetchAnnouncements, fetchArticles, SITE_URL } from "./lib/server";
-import { cityHref, cityLabel, citiesWithJobs } from "./lib/cities";
+import { cityLabel } from "./lib/cities";
 
 export const revalidate = 43200;
 
@@ -38,6 +38,8 @@ export default async function Home() {
   const jobs = open.filter((item) => item.category === "Offre d’emploi");
   // Les 5 dernières offres d’emploi encore ouvertes (l’API trie de la plus récente à la plus ancienne).
   const latest = jobs.slice(0, 6);
+  // Les 3 derniers appels d’offres encore ouverts.
+  const tenders = open.filter((item) => item.category === "Appel d’offre").slice(0, 3);
   // Formations ouvertes : la date limite d'inscription la plus proche d'abord.
   const trainings = open
     .filter(isTraining)
@@ -48,8 +50,6 @@ export default async function Home() {
     const city = cityLabel(item.location);
     if (city) cityCounts.set(city, (cityCounts.get(city) || 0) + 1);
   }
-  // Villes qui ont des offres ouvertes : liens vers leurs pages (/emplois/kinshasa…).
-  const byCity = citiesWithJobs(jobs).slice(0, 7);
   const cities = [...cityCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([city]) => city);
 
   // Données structurées pour Google : l’organisation (nom et logo) et le site (nom affiché dans les résultats).
@@ -162,35 +162,23 @@ export default async function Home() {
           )}
         </section>
 
-        {/* ----- Emplois par ville ----- */}
-        {byCity.length > 0 && (
-          <section className="pub-container home-cities" aria-labelledby="cities-title">
-            <header className="home-title">
-              <h2 id="cities-title">Emplois par ville</h2>
-              <p>Les offres ouvertes près de chez vous.</p>
+        {/* ----- Derniers appels d'offres, présentés comme les offres d'emploi ----- */}
+        {tenders.length > 0 && (
+          <section className="pub-container hl" aria-labelledby="tenders-title">
+            <header className="hl-head">
+              <div>
+                <h2 id="tenders-title">Derniers appels d’offres</h2>
+                <span className="hl-brandline" aria-hidden="true"><i /><i /><i /><i /></span>
+                <p className="hl-sub">Les marchés et consultations les plus récents, encore ouverts.</p>
+              </div>
+              <Link className="hl-all" href="/appels-offres">
+                Voir tous les appels d’offres <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </header>
-            <ul className="home-city-grid">
-              {byCity.map((city) => (
-                <li key={city.slug}>
-                  <Link href={cityHref(city.slug)}>
-                    <span className="home-city-icon" aria-hidden="true"><MapPin size={18} /></span>
-                    <span className="home-city-text">
-                      <strong>{city.name}</strong>
-                      <small>Voir les offres</small>
-                    </span>
-                    <ArrowRight className="home-city-arrow" size={16} aria-hidden="true" />
-                  </Link>
-                </li>
+            <ul className="hl-grid">
+              {tenders.map((item) => (
+                <HomeOfferCard key={String(item.id)} item={item} />
               ))}
-              <li>
-                <Link className="is-all" href="/emplois">
-                  <span className="home-city-text">
-                    <strong>Toutes les villes</strong>
-                    <small>Partout en RDC</small>
-                  </span>
-                  <ArrowRight className="home-city-arrow" size={16} aria-hidden="true" />
-                </Link>
-              </li>
             </ul>
           </section>
         )}
