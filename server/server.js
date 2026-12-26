@@ -538,8 +538,7 @@ app.post('/api/admin/organizations/:id/payment-reminder', requireAdmin, async (r
 
 function clean(value) { return typeof value === 'string' ? value.trim() : ''; }
 function hashToken(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
-async function createAuthToken(userId, kind, lifetimeMs) {
-  const token = crypto.randomBytes(32).toString('hex');
+async function createAuthToken(userId, kind, lifetimeMs, token = crypto.randomBytes(32).toString('hex')) {
   await pool.query(
     'INSERT INTO auth_tokens (user_id, token_hash, kind, expires_at) VALUES ($1, $2, $3, NOW() + ($4 * INTERVAL \'1 millisecond\'))',
     [userId, hashToken(token), kind, lifetimeMs]
@@ -1477,20 +1476,31 @@ const ACCESS_LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const safe = (handler) => (request, response, next) => Promise.resolve(handler(request, response, next)).catch(next);
 
 // Lien d'accès à usage unique (7 jours). Les anciens liens non utilisés de ce compte sont annulés.
+// Code d'invitation court et lisible : 16 caractères au hasard (environ 79 bits), sans ceux qui se confondent (0/O, 1/I/L).
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function createInviteCode() {
+  return Array.from({ length: 16 }, () => INVITE_ALPHABET[crypto.randomInt(INVITE_ALPHABET.length)]).join('');
+}
+
 async function createAccessLink(userId) {
   await pool.query("UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND kind = 'password_reset' AND used_at IS NULL", [userId]);
-  const token = await createAuthToken(userId, 'password_reset', ACCESS_LINK_LIFETIME_MS);
-  return `${frontendUrl}/espace-recruteur/activer?token=${token}`;
+  const code = await createAuthToken(userId, 'password_reset', ACCESS_LINK_LIFETIME_MS, createInviteCode());
+  return `${frontendUrl}/invitation/${code.match(/.{4}/g).join('-')}`;
 }
 
 async function sendAccessLinkEmail({ email, organization, contact, link, first }) {
+  const intro = first
+    ? `Nous avons ouvert un espace recruteur pour ${organization} sur Carrières RDC. Vous y suivrez les consultations de vos offres, les clics sur « Postuler » et la provenance des visiteurs, et vous pourrez nous proposer de nouvelles offres.`
+    : `Voici un nouveau lien pour accéder à l’espace recruteur de ${organization} et choisir votre mot de passe.`;
   await sendTransactionalEmail({
     to: email,
     replyTo: process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
     subject: first ? `Votre espace recruteur Carrières RDC — ${organization}` : 'Votre nouveau lien d’accès Carrières RDC',
-    text: `Bonjour${contact ? ` ${contact}` : ''},\n\n${first
-      ? `Nous avons ouvert un espace recruteur pour ${organization} sur Carrières RDC. Vous y suivrez les consultations de vos offres, les clics sur « Postuler » et la provenance des visiteurs, et vous pourrez nous proposer de nouvelles offres.`
-      : `Voici un nouveau lien pour accéder à l’espace recruteur de ${organization} et choisir votre mot de passe.`}\n\nChoisissez votre mot de passe en ouvrant ce lien (valable 7 jours, utilisable une seule fois) :\n${link}\n\nEnsuite, connectez-vous sur ${frontendUrl}/espace-recruteur avec l’adresse ${email}.\n\n—\nL’équipe Carrières RDC\n${frontendUrl}`,
+    text: `Bonjour${contact ? ` ${contact}` : ''},\n\n${intro}\n\nChoisissez votre mot de passe en ouvrant ce lien (valable 7 jours, utilisable une seule fois) :\n${link}\n\nEnsuite, connectez-vous sur ${frontendUrl}/espace-recruteur avec l’adresse ${email}.\n\n—\nL’équipe Carrières RDC\n${frontendUrl}`,
+    html: emailLayoutHtml(
+      `<p>Bonjour${contact ? ` ${escapeEmailHtml(contact)}` : ''},</p><p>${escapeEmailHtml(intro)}</p><p style="text-align:center;margin:22px 0;"><a href="${link}" style="display:inline-block;background:#f5b800;color:#092d63;font-weight:bold;padding:12px 22px;border-radius:24px;text-decoration:none;">${first ? 'Activer mon espace' : 'Choisir mon mot de passe'}</a></p><p>Ce lien est valable 7 jours et ne sert qu’une fois. Ensuite, connectez-vous sur <a href="${frontendUrl}/espace-recruteur">votre espace recruteur</a> avec l’adresse ${escapeEmailHtml(email)}.</p>`,
+      'L’équipe Carrières RDC'
+    ),
   });
 }
 
