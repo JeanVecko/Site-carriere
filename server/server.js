@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import { neonConfig, Pool } from '@neondatabase/serverless';
 import ws from 'ws';
+import { registerActivityRoutes } from './activity.js';
 
 neonConfig.webSocketConstructor = ws;
 const app = express();
@@ -4118,6 +4119,8 @@ app.put('/api/admin/settings/public-stats', requireAdmin, safe(async (request, r
   publicStatsCache = { at: 0, body: null };
   response.json({ settings: value, values: await publicStatsValues() });
 }));
+
+registerActivityRoutes(app, { pool, requireAdmin, flushCounters });
 
 app.get('/api/admin/social/stats', requireAdmin, safe(async (request, response) => {
   await flushCounters().catch(() => {});

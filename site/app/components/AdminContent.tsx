@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "@/app/components/Link";
 import {
-  ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
   CalendarClock,
@@ -27,7 +26,6 @@ import {
   CalendarPlus,
   Pencil,
   ChevronDown,
-  MousePointerClick,
   FileBarChart,
   Building2,
   Share2,
@@ -57,7 +55,9 @@ import {
   formatDate,
   isExpired,
 } from "../lib/api";
-import { CategorySplitChart, PublicationsChart, TopViewsChart } from "./AdminCharts";
+import { PublicationsChart, TopViewsChart } from "./AdminCharts";
+import { ActivityChart, CategoryDonut } from "./AdminActivity";
+import "../tableau-bord.css";
 import AdminRecruiters from "./AdminRecruiters";
 import AdminSurvey from "./AdminSurvey";
 import AdminSubmissions from "./AdminSubmissions";
@@ -652,6 +652,9 @@ function Dashboard() {
             stats={stats}
             announcements={announcements}
             messages={messages}
+            submissions={submissions}
+            extensions={extensions}
+            profiles={profiles}
             loading={loading}
             goTo={setSection}
             archive={archive}
@@ -910,10 +913,37 @@ function StatsCorrection({ archive, onChange, onClose }: { archive: StatsArchive
   );
 }
 
+type Task = { key: string; title: string; kind: string; from: string; date?: string | null; section: Section };
+
+// Tout ce qui attend une action de l'administrateur, du plus récent au plus ancien.
+function pendingTasks(announcements: Announcement[], messages: ContactMessage[], submissions: Submission[], extensions: ExtensionRequest[], profiles: PendingProfile[]): Task[] {
+  const tasks: Task[] = [
+    ...submissions
+      .filter((item) => item.status === "pending")
+      .map((item) => ({ key: `s${item.id}`, title: decodeEntities(item.title), kind: "Offre à valider", from: item.organization_name, date: item.created_at, section: "submissions" as Section })),
+    ...extensions
+      .filter((item) => item.status === "pending")
+      .map((item) => ({ key: `e${item.id}`, title: decodeEntities(item.title), kind: "Prolongation", from: item.organization_name, date: item.created_at, section: "submissions" as Section })),
+    ...profiles.map((item) => ({ key: `p${item.id}`, title: item.name, kind: "Page entreprise", from: item.name, date: item.submitted_at, section: "submissions" as Section })),
+    ...messages
+      .filter((message) => !message.read_at)
+      .map((message) => ({ key: `m${message.id}`, title: message.subject || "Sans objet", kind: "Message", from: message.name, date: message.created_at || message.date, section: "messages" as Section })),
+  ];
+  tasks.sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")));
+  // Signalements de visiteurs : toujours en premier.
+  const reports = announcements
+    .filter((item) => Number(item.open_reports || 0) > 0)
+    .map((item) => ({ key: `r${item.id}`, title: decodeEntities(item.title), kind: "Signalement", from: decodeEntities(item.company), section: offerStatus(item) === "open" ? listSection(item.category) : ("expired" as Section) }));
+  return [...reports, ...tasks];
+}
+
 function DashboardHome({
   stats,
   announcements,
   messages,
+  submissions,
+  extensions,
+  profiles,
   loading,
   goTo,
   archive,
@@ -921,118 +951,187 @@ function DashboardHome({
 }: {
   archive: StatsArchive | null;
   onArchiveChange: (value: StatsArchive) => void;
-  stats: { openJobs: number; openTenders: number; openOthers: number; expired: number; expiredTenders: number; hidden: number; views: number; applies: number; messages: number };
+  stats: { openJobs: number; openTenders: number; openOthers: number; expired: number; expiredTenders: number; hidden: number; views: number; applies: number; messages: number; unread: number };
   announcements: Announcement[];
   messages: ContactMessage[];
+  submissions: Submission[];
+  extensions: ExtensionRequest[];
+  profiles: PendingProfile[];
   loading: boolean;
   goTo: (section: Section) => void;
 }) {
-  const soon = announcements
-    .filter((item) => item.deadline && !isExpired(item))
+  const [fixing, setFixing] = useState(false);
+  const online = announcements.filter((item) => offerStatus(item) === "open");
+  const soon = online
+    .filter((item) => item.deadline)
     .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))
     .slice(0, 5);
-  const [fixing, setFixing] = useState(false);
+  const tasks = pendingTasks(announcements, messages, submissions, extensions, profiles);
   const plural = (count: number, one: string, many: string) => `${count.toLocaleString("fr-FR")} ${count > 1 ? many : one}`;
-  const cards: Array<{ label: string; value: number; icon: typeof LayoutDashboard; tone: string; detail?: string; editable?: boolean }> = [
-    {
-      label: "Offres d’emploi en ligne",
-      value: stats.openJobs,
-      icon: BriefcaseBusiness,
-      tone: "blue",
-      detail: stats.openOthers > 0 ? `+ ${plural(stats.openOthers, "annonce", "annonces")}` : undefined,
-    },
-    { label: "Appels d’offres en ligne", value: stats.openTenders, icon: FileText, tone: "violet" },
-    {
-      label: "Offres expirées",
-      value: stats.expired,
-      icon: CalendarClock,
-      tone: "amber",
-      detail: stats.expiredTenders > 0 ? `dont ${plural(stats.expiredTenders, "appel d’offres", "appels d’offres")}` : undefined,
-    },
-    { label: "Consultations d’offres", value: stats.views, icon: Eye, tone: "green", editable: true },
-    { label: "Clics « Postuler »", value: stats.applies, icon: MousePointerClick, tone: "blue" },
-    { label: "Messages reçus", value: stats.messages, icon: Mail, tone: "violet" },
-  ];
+  const show = (value: number) => (loading ? "—" : value.toLocaleString("fr-FR"));
+  const rate = stats.views > 0 ? ((stats.applies / stats.views) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "0";
+  const seeAll = (section: Section, label: string) => (
+    <button type="button" className="adm-link" aria-label={`Tout voir : ${label}`} onClick={() => goTo(section)}>
+      Tout voir <ArrowUpRight size={14} />
+    </button>
+  );
 
   return (
-    <>
-      <section className="adm-kpis" aria-label="Indicateurs">
-        {cards.map(({ label, value, icon: Icon, tone, detail, editable }) => (
-          <article key={label} className={`adm-kpi adm-kpi-${tone}`}>
-            {editable && archive && (
-              <button type="button" className="adm-kpi-edit" title="Corriger les totaux" aria-label="Corriger les totaux" onClick={() => setFixing((value) => !value)}>
-                <Pencil size={13} />
+    <div className="tdb">
+      <section className="tdb-heroes" aria-label="Indicateurs principaux">
+        <article className="adm-card tdb-hero">
+          <header>
+            <h2>Offres d’emploi en ligne</h2>
+            {seeAll("offers", "offres publiées")}
+          </header>
+          <strong>{show(stats.openJobs)}</strong>
+          <p>{!loading && stats.openOthers > 0 ? `+ ${plural(stats.openOthers, "annonce", "annonces")}` : "Visibles sur le site"}</p>
+        </article>
+        <article className="adm-card tdb-hero">
+          <header>
+            <h2>Consultations d’offres</h2>
+            {archive && (
+              <button type="button" className="adm-link" aria-label="Corriger les totaux" title="Corriger les totaux" aria-expanded={fixing} onClick={() => setFixing((value) => !value)}>
+                <span className="tdb-wide">Corriger</span> <Pencil size={13} />
               </button>
             )}
-            <span className="adm-kpi-icon">
-              <Icon size={20} />
-            </span>
-            <div>
-              <strong>{loading ? "—" : value.toLocaleString("fr-FR")}</strong>
-              <span>{label}</span>
-              {!loading && detail && <small>{detail}</small>}
-            </div>
-          </article>
-        ))}
+          </header>
+          <strong>{show(stats.views)}</strong>
+          <p>Depuis le lancement</p>
+        </article>
+        <article className="adm-card tdb-hero">
+          <header>
+            <h2>Clics « Postuler »</h2>
+          </header>
+          <strong>{show(stats.applies)}</strong>
+          <p>{loading ? "Depuis le lancement" : `${rate} % des consultations`}</p>
+        </article>
       </section>
       {archive && fixing && <StatsCorrection archive={archive} onChange={onArchiveChange} onClose={() => setFixing(false)} />}
 
-      <SocialToday onOpen={() => goTo("social")} />
-      <AdminPublicStats onSaved={refreshPublicSite} />
+      <nav className="tdb-minis" aria-label="Autres indicateurs">
+        <button type="button" onClick={() => goTo("tenders")}>
+          <FileText size={18} aria-hidden="true" />
+          <span>Appels d’offres en ligne</span>
+          <strong>{show(stats.openTenders)}</strong>
+        </button>
+        <button type="button" onClick={() => goTo("expired")}>
+          <CalendarClock size={18} aria-hidden="true" />
+          <span>
+            Offres expirées
+            {!loading && stats.expiredTenders > 0 && <small>dont {plural(stats.expiredTenders, "appel d’offres", "appels d’offres")}</small>}
+          </span>
+          <strong>{show(stats.expired)}</strong>
+        </button>
+        <button type="button" onClick={() => goTo("messages")}>
+          <Mail size={18} aria-hidden="true" />
+          <span>
+            Messages reçus
+            {!loading && stats.unread > 0 && <small>dont {plural(stats.unread, "non lu", "non lus")}</small>}
+          </span>
+          <strong>{show(stats.messages)}</strong>
+        </button>
+      </nav>
 
-      <div className="adm-grid-chart">
+      <div className="tdb-row">
+        <ActivityChart ready={!loading} />
+        <section className="adm-card">
+          <header className="adm-card-header">
+            <h2>Publications en ligne</h2>
+          </header>
+          {loading ? <EmptyState text="Chargement…" /> : <CategoryDonut items={online} />}
+        </section>
+      </div>
+
+      <div className="tdb-row">
+        <section className="adm-card">
+          <header className="adm-card-header">
+            <h2>
+              À traiter {tasks.length > 0 && <em className="tdb-count">{tasks.length}</em>}
+            </h2>
+            {seeAll("submissions", "à valider")}
+          </header>
+          {loading ? (
+            <EmptyState text="Chargement…" />
+          ) : tasks.length === 0 ? (
+            <EmptyState text="Tout est à jour, rien n’attend votre réponse." />
+          ) : (
+            <table className="tdb-tasks">
+              <thead>
+                <tr>
+                  <th scope="col">Objet</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">De</th>
+                  <th scope="col">Reçu le</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tasks.slice(0, 6).map((task) => (
+                  <tr key={task.key}>
+                    <td>
+                      <button type="button" onClick={() => goTo(task.section)}>{task.title}</button>
+                    </td>
+                    <td><span className={`tdb-kind${task.kind === "Signalement" ? " is-alert" : ""}`}>{task.kind}</span></td>
+                    <td>{task.from}</td>
+                    <td>{task.date ? new Date(task.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="adm-card">
+          <header className="adm-card-header">
+            <h2>Dates limites</h2>
+            {seeAll("offers", "offres publiées")}
+          </header>
+          {soon.length === 0 ? (
+            <EmptyState text={loading ? "Chargement…" : "Aucune date limite à venir."} />
+          ) : (
+            <ul className="tdb-dates">
+              {soon.map((item) => {
+                const day = new Date(`${String(item.deadline).slice(0, 10)}T00:00:00Z`);
+                return (
+                  <li key={String(item.id)}>
+                    <time dateTime={String(item.deadline).slice(0, 10)}>
+                      <strong>{day.getUTCDate()}</strong>
+                      <span>{day.toLocaleDateString("fr-FR", { month: "short", timeZone: "UTC" })}</span>
+                    </time>
+                    <div>
+                      <Link href={detailHref(item)} target="_blank">{decodeEntities(item.title)}</Link>
+                      <span>{decodeEntities(item.company)}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <SocialToday onOpen={() => goTo("social")} />
+
+      <div className="adm-grid-2">
+        <section className="adm-card">
+          <header className="adm-card-header">
+            <h2>Offres les plus consultées</h2>
+            {seeAll("offers", "offres publiées")}
+          </header>
+          <TopViewsChart announcements={announcements} />
+        </section>
         <section className="adm-card">
           <header className="adm-card-header">
             <h2>Publications par mois</h2>
           </header>
           <PublicationsChart announcements={announcements} />
         </section>
-        <section className="adm-card">
-          <header className="adm-card-header">
-            <h2>Répartition par catégorie</h2>
-          </header>
-          <CategorySplitChart announcements={announcements} />
-        </section>
-      </div>
-
-      <div className="adm-grid-2">
-        <section className="adm-card">
-          <header className="adm-card-header">
-            <h2>Offres les plus consultées</h2>
-            <button type="button" className="adm-link" onClick={() => goTo("offers")}>
-              Tout voir <ArrowRight size={14} />
-            </button>
-          </header>
-          <TopViewsChart announcements={announcements} />
-        </section>
-
-        <section className="adm-card">
-          <header className="adm-card-header">
-            <h2>Dates limites à venir</h2>
-          </header>
-          {soon.length === 0 ? (
-            <EmptyState text="Aucune offre avec une date limite à venir." />
-          ) : (
-            <ul className="adm-rank">
-              {soon.map((item) => (
-                <li key={String(item.id)}>
-                  <Link href={detailHref(item)} target="_blank">
-                    {decodeEntities(item.title)}
-                  </Link>
-                  <span>{formatDate(item.deadline)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
 
       <section className="adm-card">
         <header className="adm-card-header">
           <h2>Derniers messages</h2>
-          <button type="button" className="adm-link" onClick={() => goTo("messages")}>
-            Tout voir <ArrowRight size={14} />
-          </button>
+          {seeAll("messages", "messages")}
         </header>
         {messages.length === 0 ? (
           <EmptyState text="Aucun message reçu." />
@@ -1049,7 +1148,9 @@ function DashboardHome({
           </ul>
         )}
       </section>
-    </>
+
+      <AdminPublicStats onSaved={refreshPublicSite} />
+    </div>
   );
 }
 

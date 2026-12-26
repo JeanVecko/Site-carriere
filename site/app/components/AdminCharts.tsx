@@ -6,13 +6,6 @@ import { type Announcement, decodeEntities } from "../lib/api";
 /* Graphiques du tableau de bord admin, dessinés en SVG/HTML (aucune dépendance).
    Couleurs : palette catégorielle validée (bleu, orange, turquoise) ; le texte reste en encre neutre. */
 
-const CATEGORY_ORDER = ["Offre d’emploi", "Annonce", "Appel d’offre"] as const;
-const CATEGORY_LABELS: Record<string, string> = {
-  "Offre d’emploi": "Offres d’emploi",
-  Annonce: "Annonces",
-  "Appel d’offre": "Appels d’offres",
-};
-
 type Tooltip = { x: number; y: number; title: string; value: string } | null;
 
 function TooltipBox({ tip }: { tip: Tooltip }) {
@@ -159,52 +152,6 @@ export function TopViewsChart({ announcements }: { announcements: Announcement[]
         })}
       </ul>
       <TooltipBox tip={tip} />
-    </div>
-  );
-}
-
-/* ----- 3. Répartition par catégorie (barre segmentée + légende) ----- */
-
-export function CategorySplitChart({ announcements }: { announcements: Announcement[] }) {
-  const [tip, setTip] = useState<Tooltip>(null);
-  const total = announcements.length;
-  const parts = CATEGORY_ORDER.map((category, index) => {
-    const count = announcements.filter((item) => item.category === category).length;
-    return { category, label: CATEGORY_LABELS[category], count, share: total ? count / total : 0, slot: index + 1 };
-  });
-
-  if (total === 0) return <p className="adm-empty">Aucune publication pour le moment.</p>;
-
-  return (
-    <div className="viz-frame">
-      <div className="viz-segments" role="img" aria-label={parts.map((p) => `${p.label} : ${p.count}`).join(", ")}>
-        {parts
-          .filter((part) => part.count > 0)
-          .map((part) => (
-            <span
-              key={part.category}
-              className={`viz-segment viz-series-${part.slot}`}
-              style={{ flexGrow: part.count }}
-              onMouseEnter={(event) => {
-                const seg = event.currentTarget.getBoundingClientRect();
-                const frame = (event.currentTarget.closest(".viz-frame") as HTMLElement).getBoundingClientRect();
-                setTip({ x: seg.left - frame.left + seg.width / 2, y: seg.top - frame.top, title: part.label, value: `${part.count} · ${Math.round(part.share * 100)} %` });
-              }}
-              onMouseLeave={() => setTip(null)}
-            />
-          ))}
-      </div>
-      <TooltipBox tip={tip} />
-      <ul className="viz-legend">
-        {parts.map((part) => (
-          <li key={part.category}>
-            <span className={`viz-swatch viz-series-${part.slot}`} aria-hidden="true" />
-            <span>{part.label}</span>
-            <strong>{part.count}</strong>
-            <em>{Math.round(part.share * 100)} %</em>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
