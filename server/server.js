@@ -3112,7 +3112,31 @@ async function sendWithAlertServices(services, message, run) {
   return { delivered: false, refusal };
 }
 
-// Envoie à chaque abonné confirmé les nouvelles publications correspondant à ses critères (au plus 15 par e-mail).
+const ALERT_MAX_ITEMS = 15; // publications détaillées dans un e-mail
+const ALERT_OTHER_ITEMS = 4; // places gardées aux appels d’offres et annonces quand il y a beaucoup d’offres d’emploi
+const ALERT_REST_PAGES = [
+  ['Offre d’emploi', '/offres', 'autre offre d’emploi', 'autres offres d’emploi'],
+  ['Appel d’offre', '/appels-offres', 'autre appel d’offres', 'autres appels d’offres'],
+  ['Annonce', '/annonces', 'autre annonce', 'autres annonces'],
+];
+
+// Choisit les publications détaillées dans l’e-mail : à la une, puis offres d’emploi, puis le reste.
+// Celles qui ne tiennent pas sont comptées par catégorie, avec le lien de leur page.
+function pickAlertOffers(matches) {
+  const featured = matches.filter((offer) => offer.featured);
+  const jobs = matches.filter((offer) => !offer.featured && offer.category === 'Offre d’emploi');
+  const others = matches.filter((offer) => !offer.featured && offer.category !== 'Offre d’emploi');
+  const room = Math.max(0, ALERT_MAX_ITEMS - featured.length);
+  const otherCount = Math.min(others.length, Math.max(Math.min(ALERT_OTHER_ITEMS, room), room - jobs.length));
+  const shown = [...featured, ...jobs.slice(0, room - otherCount), ...others.slice(0, otherCount)].slice(0, ALERT_MAX_ITEMS);
+  const rest = ALERT_REST_PAGES.map(([category, path, one, many]) => {
+    const count = matches.filter((offer) => offer.category === category && !shown.includes(offer)).length;
+    return { path, count, label: `${count} ${count > 1 ? many : one}` };
+  }).filter((group) => group.count > 0);
+  return { shown, rest };
+}
+
+// Envoie à chaque abonné confirmé les nouvelles publications correspondant à ses critères (au plus 15 détaillées par e-mail).
 // Les abonnés sans nouveauté ne reçoivent rien ; au-delà de la limite quotidienne, les envois reprennent le lendemain,
 // en commençant par ceux qui attendent depuis le plus longtemps (leur e-mail regroupe alors plusieurs jours).
 async function sendAlertDigests() {
@@ -3133,23 +3157,28 @@ async function sendAlertDigests() {
        FROM announcements
        WHERE created_at > $1 AND (deadline IS NULL OR deadline >= CURRENT_DATE)
          AND ($2 = '' OR category = $2) AND ($3 = '' OR location ILIKE '%' || $3 || '%') AND ($4 = '' OR contract_type = $4)
-       ORDER BY ${FEATURED_SQL} DESC, created_at DESC LIMIT 60`,
+       ORDER BY ${FEATURED_SQL} DESC, created_at DESC LIMIT 200`,
       [since, alert.category, alert.city, alert.contract_type]
     )).rows;
     const words = foldText(alert.keywords).split(/[\s,;]+/).filter((word) => word.length >= 2);
     const matches = offers
-      .filter((offer) => !words.length || words.some((word) => foldText(`${offer.title} ${offer.company} ${offer.description}`).includes(word)))
-      .slice(0, 15);
+      .filter((offer) => !words.length || words.some((word) => foldText(`${offer.title} ${offer.company} ${offer.description}`).includes(word)));
     if (!matches.length) continue;
 
     const unsubscribe = `${frontendUrl}/alertes/desabonner?token=${alert.token}`;
-    const lines = matches.map((offer) => {
+    const { shown, rest } = pickAlertOffers(matches);
+    const lines = shown.map((offer) => {
       const deadline = offer.deadline ? ` — date limite : ${new Date(`${offer.deadline}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
       return `• ${offer.featured ? '⭐ À LA UNE — ' : ''}${offer.title}\n  ${offer.company}, ${offer.location}${deadline}\n  ${frontendUrl}${ALERT_DETAIL_BASES[offer.category] || '/offre'}/${offer.slug || offer.id}`;
     });
     const count = matches.length;
+    const lead = rest.length ? `En voici ${shown.length}` : count > 1 ? 'Les voici' : 'La voici';
+    const restText = rest.length ? `Et aussi sur le site :\n${rest.map((group) => `• ${group.label} : ${frontendUrl}${group.path}`).join('\n')}` : '';
+    const restHtml = rest.length
+      ? `<p style="margin:6px 0 4px;"><strong>Et aussi sur le site :</strong></p>${rest.map((group) => `<p style="margin:4px 0;"><a href="${escapeEmailHtml(`${frontendUrl}${group.path}`)}" style="color:#0b5cd5;">${escapeEmailHtml(group.label)} →</a></p>`).join('')}`
+      : '';
     const site = frontendUrl.replace(/^https?:\/\//, '');
-    const offersHtml = matches.map((offer) => {
+    const offersHtml = shown.map((offer) => {
       const url = `${frontendUrl}${ALERT_DETAIL_BASES[offer.category] || '/offre'}/${offer.slug || offer.id}`;
       const deadline = offer.deadline ? `Date limite : ${new Date(`${offer.deadline}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
       return `<tr><td style="padding:12px 14px;border:1px solid #e3e8f0;border-radius:10px;">`
@@ -3161,8 +3190,9 @@ async function sendAlertDigests() {
     }).join('');
     const html = emailLayoutHtml(
       `<p>Bonjour Madame, Monsieur,</p><p>Nous espérons que vous allez bien.</p>`
-      + `<p>Bonne nouvelle : ${count > 1 ? `<strong>${count} nouvelles publications</strong> correspondent` : '<strong>une nouvelle publication</strong> correspond'} à votre alerte (${escapeEmailHtml(alertSummary(alert))}). ${count > 1 ? 'Les voici' : 'La voici'} :</p>`
+      + `<p>Bonne nouvelle : ${count > 1 ? `<strong>${count} nouvelles publications</strong> correspondent` : '<strong>une nouvelle publication</strong> correspond'} à votre alerte (${escapeEmailHtml(alertSummary(alert))}). ${lead} :</p>`
       + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${offersHtml}</table>`
+      + restHtml
       + '<p>Prenez le temps de bien lire chaque annonce et n’attendez pas la date limite pour postuler : les premières candidatures sont souvent les plus remarquées.</p>'
       + `<p style="text-align:center;margin:22px 0;"><a href="${escapeEmailHtml(`${frontendUrl}/offres`)}" style="display:inline-block;background:#f5b800;color:#092d63;font-weight:bold;padding:12px 22px;border-radius:24px;text-decoration:none;">Toutes les offres du moment</a></p>`
       + `<p>Nous vous souhaitons beaucoup de succès dans vos démarches.</p><p>Bien cordialement,<br>L’équipe Carrières RDC<br><a href="${escapeEmailHtml(frontendUrl)}" style="color:#0b5cd5;">${escapeEmailHtml(site)}</a></p>`,
@@ -3177,14 +3207,15 @@ async function sendAlertDigests() {
         text: [
           'Bonjour Madame, Monsieur,',
           'Nous espérons que vous allez bien.',
-          `Bonne nouvelle : ${count > 1 ? `${count} nouvelles publications correspondent` : 'une nouvelle publication correspond'} à votre alerte (${alertSummary(alert)}). ${count > 1 ? 'Les voici' : 'La voici'} :`,
+          `Bonne nouvelle : ${count > 1 ? `${count} nouvelles publications correspondent` : 'une nouvelle publication correspond'} à votre alerte (${alertSummary(alert)}). ${lead} :`,
           lines.join('\n\n'),
+          restText,
           'Prenez le temps de bien lire chaque annonce et n’attendez pas la date limite pour postuler : les premières candidatures sont souvent les plus remarquées.',
           `Toutes les offres du moment : ${frontendUrl}/offres`,
           'Nous vous souhaitons beaucoup de succès dans vos démarches.',
           `Bien cordialement,\nL’équipe Carrières RDC\n${frontendUrl.replace(/^https?:\/\//, '')}`,
           `—\nVous recevez cet e-mail car vous avez créé une alerte sur ${frontendUrl.replace(/^https?:\/\//, '')}.\nSe désabonner : ${unsubscribe}`,
-        ].join('\n\n'),
+        ].filter(Boolean).join('\n\n'),
         html,
         headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
       };
