@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import SiteHeader from "../components/SiteHeader";
 import CategoryList from "../components/CategoryList";
 import SiteFooter from "../components/SiteFooter";
+import { toListItems } from "../lib/listing";
 import { fetchAnnouncements } from "../lib/server";
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export default async function Page() {
     <>
       <SiteHeader />
       <Suspense fallback={null}>
-        <CategoryList category="jobs" initialItems={items} />
+        <CategoryList category="jobs" initialItems={toListItems(items)} />
       </Suspense>
       <SiteFooter />
     </>

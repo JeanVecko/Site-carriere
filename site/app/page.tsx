@@ -148,7 +148,7 @@ export default async function Home() {
               <p className="hl-sub">Les offres les plus récentes, encore ouvertes aux candidatures.</p>
             </div>
             <Link className="hl-all" href="/offres">
-              Voir toutes les offres <ArrowRight size={16} aria-hidden="true" />
+              Toutes les offres d’emploi en RDC <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </header>
           {latest.length > 0 ? (

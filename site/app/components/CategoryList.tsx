@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/app/components/Link";
-import { BadgeCheck, Bell, Briefcase, ChevronDown, ChevronRight, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { BadgeCheck, Bell, Briefcase, ChevronDown, ChevronLeft, ChevronRight, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { Announcement, apiRequest, decodeEntities, isExpired, isTraining } from "../lib/api";
 import OfferRow from "./OfferRow";
 import AnnouncementTile from "./AnnouncementTile";
 import { cityHref, cityLabel } from "../lib/cities";
 import { contractHref, contractsWithJobs } from "../lib/contracts";
+import { LIST_PAGE_SIZE, LIST_PATHS, listPageHref, pageCount, pageNumbers, TEXT_CATEGORIES } from "../lib/listing";
 
 const CATEGORIES: Record<string, { value: string; title: string; intro: string; noun: string; plural: string }> = {
   jobs: {
@@ -48,8 +49,7 @@ const PERIODS = [
   { value: "30", label: "30 derniers jours", days: 30 },
 ] as const;
 
-const PAGE_SIZE = 12;
-
+const PAGE_SIZE = LIST_PAGE_SIZE;
 
 // Prix d'une formation, d'après le champ « Prix / frais » (vide = non précisé).
 const PRICES = [
@@ -91,12 +91,14 @@ export default function CategoryList({
   place,
   topic,
   insert,
+  page = 1,
 }: {
   category: string;
   initialItems?: Announcement[];
   place?: CityPlace;
   topic?: ContractTopic;
   insert?: React.ReactNode; // encart affiché entre le bandeau et la liste (ex. sondage de la page Formations)
+  page?: number; // numéro de la page (/offres/page/2)
 }) {
   const config = CATEGORIES[category];
   // Les annonces s'affichent en grille de cartes avec image ; offres et appels d'offres en liste.
@@ -111,13 +113,32 @@ export default function CategoryList({
   const [search, setSearch] = useState("");
   const [contracts, setContracts] = useState<string[]>([]);
   const [city, setCity] = useState("");
+  // Texte complet des offres, demandé une seule fois et seulement si le visiteur fait une recherche.
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const textsAsked = useRef(false);
+  const loadTexts = () => {
+    if (textsAsked.current) return;
+    textsAsked.current = true;
+    const key = Object.keys(TEXT_CATEGORIES).find((entry) => TEXT_CATEGORIES[entry] === config.value);
+    fetch(`/textes/${key}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then(setTexts)
+      // Sans ces textes, la recherche porte sur le titre, l’entreprise et la ville ; nouvel essai à la prochaine saisie.
+      .catch(() => {
+        textsAsked.current = false;
+      });
+  };
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     /* eslint-disable react-hooks/set-state-in-effect -- filtres de l'adresse, appliqués une fois au chargement */
-    if (params.get("q")) setSearch(params.get("q")!);
+    if (params.get("q")) {
+      setSearch(params.get("q")!);
+      loadTexts();
+    }
     if (params.get("contrat")) setContracts([params.get("contrat")!]);
     if (params.get("ville")) setCity(params.get("ville")!);
     /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lu une seule fois, au chargement
   }, []);
   const [period, setPeriod] = useState<(typeof PERIODS)[number]["value"]>("all");
   const [price, setPrice] = useState<"" | "free" | "paid">("");
@@ -154,7 +175,7 @@ export default function CategoryList({
     .filter((item) => !city || cityOf(item) === city)
     .filter((item) => !price || priceOf(item) === price)
     .filter((item) => maxDays === Infinity || (item.created_at && loadedAt - new Date(item.created_at).getTime() <= maxDays * 86_400_000))
-    .filter((item) => decodeEntities(`${item.title} ${item.company} ${item.location} ${item.description}`).toLowerCase().includes(needle))
+    .filter((item) => decodeEntities(`${item.title} ${item.company} ${item.location} ${item.description}`).toLowerCase().concat(" ", texts[String(item.id)] || "").includes(needle))
     .sort((a, b) => {
       // Offres encore ouvertes d'abord ; les offres expirées (encore visibles 24 h) à la fin.
       const expiredGap = Number(isExpired(a)) - Number(isExpired(b));
@@ -187,6 +208,12 @@ export default function CategoryList({
       : config.intro;
   const activeFilters = contracts.length + (city ? 1 : 0) + (period !== "all" ? 1 : 0) + (price ? 1 : 0);
 
+  // Liste complète, sans filtre : de vraies pages numérotées. Avec un filtre ou une recherche : bouton « Afficher plus ».
+  const basePath = place || topic ? undefined : LIST_PATHS[category];
+  const numbered = Boolean(basePath) && !needle && activeFilters === 0 && sort === "recent";
+  const pages = pageCount(filtered.length);
+  const visible = numbered ? filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : filtered.slice(0, shown);
+
   const resetPaging = () => setShown(PAGE_SIZE);
   const toggleContract = (value: string) => {
     setContracts((list) => (list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value]));
@@ -213,6 +240,12 @@ export default function CategoryList({
                   <Link href="/offres">{config.title}</Link>
                   <ChevronRight size={14} aria-hidden="true" />
                   <span aria-current="page">{place ? place.name : topic!.label}</span>
+                </>
+              ) : page > 1 && basePath ? (
+                <>
+                  <Link href={basePath}>{config.title}</Link>
+                  <ChevronRight size={14} aria-hidden="true" />
+                  <span aria-current="page">Page {page}</span>
                 </>
               ) : (
                 <span aria-current="page">{config.title}</span>
@@ -241,7 +274,9 @@ export default function CategoryList({
                   placeholder={trainings ? "Informatique, gestion, anglais, centre…" : "Poste, entreprise, mot-clé…"}
                   aria-label={`Rechercher parmi les ${config.title.toLowerCase()}`}
                   value={search}
+                  onFocus={loadTexts}
                   onChange={(event) => {
+                    loadTexts();
                     setSearch(event.target.value);
                     resetPaging();
                   }}
@@ -475,11 +510,39 @@ export default function CategoryList({
           ) : (
             <>
               <ul className={isGrid ? "pub-tiles" : "pub-jobs"}>
-                {filtered.slice(0, shown).map((item) =>
+                {visible.map((item) =>
                   isGrid ? <AnnouncementTile key={String(item.id)} item={item} /> : <OfferRow key={String(item.id)} item={item} />
                 )}
               </ul>
-              {filtered.length > shown && (
+              {numbered && pages > 1 && (
+                <nav className="pub-pages" aria-label={`Pages des ${config.plural}`}>
+                  {page > 1 && (
+                    <Link className="pub-pages-step" href={listPageHref(basePath!, page - 1)} rel="prev" aria-label="Page précédente">
+                      <ChevronLeft size={17} aria-hidden="true" /> <span>Précédent</span>
+                    </Link>
+                  )}
+                  {pageNumbers(page, pages).map((number, index) =>
+                    number === 0 ? (
+                      <span key={`gap-${index}`} className="pub-pages-gap" aria-hidden="true">…</span>
+                    ) : (
+                      <Link
+                        key={number}
+                        href={listPageHref(basePath!, number)}
+                        aria-label={`Page ${number}`}
+                        aria-current={number === page ? "page" : undefined}
+                      >
+                        {number}
+                      </Link>
+                    )
+                  )}
+                  {page < pages && (
+                    <Link className="pub-pages-step" href={listPageHref(basePath!, page + 1)} rel="next" aria-label="Page suivante">
+                      <span>Suivant</span> <ChevronRight size={17} aria-hidden="true" />
+                    </Link>
+                  )}
+                </nav>
+              )}
+              {!numbered && filtered.length > shown && (
                 <div className="pub-more">
                   <button type="button" className="pub-btn pub-btn-outline" onClick={() => setShown((value) => value + PAGE_SIZE)}>
                     Afficher plus ({filtered.length - shown} restante{filtered.length - shown > 1 ? "s" : ""})

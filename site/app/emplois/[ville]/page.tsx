@@ -6,7 +6,8 @@ import CategoryList from "../../components/CategoryList";
 import SiteFooter from "../../components/SiteFooter";
 import { isExpired } from "../../lib/api";
 import { cityBySlug, cityHref, citiesWithJobs, jobsInCity } from "../../lib/cities";
-import { fetchAnnouncements, SITE_URL } from "../../lib/server";
+import { toListItems } from "../../lib/listing";
+import { fetchAnnouncements, SHARE_IMAGES, SITE_URL } from "../../lib/server";
 
 // Comme les autres listes : rafraîchie à chaque publication et chaque matin (voir lib/server.ts).
 export const revalidate = 43200;
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `Offres d’emploi à ${city.name} — ${open} poste${open > 1 ? "s" : ""} ouvert${open > 1 ? "s" : ""} | Carrières RDC`;
   const description = `${open} offre${open > 1 ? "s" : ""} d’emploi en cours à ${city.name} (RDC) : CDI, CDD, stages et consultances dans les entreprises, ONG et institutions. Postulez directement, sans frais.`;
   const url = `${SITE_URL}${cityHref(city.slug)}`;
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: "website" } };
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: "website", images: SHARE_IMAGES } };
 }
 
 export default async function Page({ params }: Props) {
@@ -57,7 +58,7 @@ export default async function Page({ params }: Props) {
       <SiteHeader active="/offres" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
       <Suspense fallback={null}>
-        <CategoryList category="jobs" initialItems={jobs} place={{ name: city.name, slug: city.slug, others }} />
+        <CategoryList category="jobs" initialItems={toListItems(jobs)} place={{ name: city.name, slug: city.slug, others }} />
       </Suspense>
       <SiteFooter />
     </>

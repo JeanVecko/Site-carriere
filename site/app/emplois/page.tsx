@@ -23,7 +23,7 @@ export default async function Page() {
         <section className="pub-list-hero">
           <div className="pub-container">
             <nav className="pub-breadcrumb pub-breadcrumb-light" aria-label="Fil d’Ariane">
-              <Link href="/">Accueil</Link> <span aria-hidden="true">/</span> <Link href="/offres">Offres d’emploi</Link>{" "}
+              <Link href="/">Accueil</Link> <span aria-hidden="true">/</span> <Link href="/offres">Offres d’emploi en RDC</Link>{" "}
               <span aria-hidden="true">/</span> <span>Par ville</span>
             </nav>
             <h1>Offres d’emploi par ville</h1>

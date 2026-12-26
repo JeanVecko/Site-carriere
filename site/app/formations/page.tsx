@@ -7,7 +7,8 @@ import CategoryList from "../components/CategoryList";
 import SiteFooter from "../components/SiteFooter";
 import SurveySection from "../components/SurveySection";
 import { detailHref, isExpired, isTraining } from "../lib/api";
-import { fetchAnnouncements, SITE_URL } from "../lib/server";
+import { toListItems } from "../lib/listing";
+import { fetchAnnouncements, SHARE_IMAGES, SITE_URL } from "../lib/server";
 
 const DESCRIPTION =
   "Formations et séminaires en RDC : informatique, gestion, langues, santé… Trouvez une formation à Kinshasa, Lubumbashi ou Goma et inscrivez-vous en ligne.";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   title: "Formations en RDC — Carrières RDC",
   description: DESCRIPTION,
   alternates: { canonical: "/formations" },
-  openGraph: { title: "Formations en RDC — Carrières RDC", description: DESCRIPTION, url: "/formations" },
+  openGraph: { title: "Formations en RDC — Carrières RDC", description: DESCRIPTION, url: "/formations", images: SHARE_IMAGES },
 };
 
 // Même cache que la page Annonces : rafraîchie à chaque publication et chaque matin.
@@ -44,7 +45,7 @@ export default async function Page() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\u003c") }} />
       )}
       <Suspense fallback={null}>
-        <CategoryList category="trainings" initialItems={items} insert={<SurveySection variant="embed" />} />
+        <CategoryList category="trainings" initialItems={toListItems(items)} insert={<SurveySection variant="embed" />} />
       </Suspense>
       <section className="pub-container pub-train-cta" aria-labelledby="train-cta-title">
         <span className="pub-train-cta-icon" aria-hidden="true">

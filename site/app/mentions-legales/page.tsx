@@ -6,6 +6,7 @@ import { CONTACT_EMAIL, CONTACT_PHONE } from "../lib/api";
 export const metadata: Metadata = {
   title: "Mentions légales et confidentialité — Carrières RDC",
   description: "Rôle de Carrières RDC, conditions de publication des offres et traitement des données personnelles.",
+  alternates: { canonical: "/mentions-legales" },
 };
 
 export default function LegalPage() {

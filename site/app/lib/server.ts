@@ -18,6 +18,9 @@ export const SITE_URL = (
         : "http://localhost:3000")
 ).replace(/\/$/, "");
 
+// Image de partage générale (WhatsApp, Facebook), à répéter dans les pages qui définissent leur propre openGraph.
+export const SHARE_IMAGES = [{ url: `${SITE_URL}/opengraph-image`, width: 1200, height: 630, type: "image/png", alt: "Carrières RDC — offres d’emploi, annonces et appels d’offres en RDC" }];
+
 // Les pages ne redemandent pas les offres à l'API toutes les minutes (cela réveillait la base en continu) :
 // elles sont rafraîchies à chaque publication depuis l'admin et chaque matin par la tâche planifiée ;
 // 12 h est seulement un délai de secours.

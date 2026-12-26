@@ -80,9 +80,9 @@ export async function publicationStaticParams(base: string) {
 export type PublicationProps = { params: Promise<{ slug: string }> };
 
 const CATEGORY_PAGES: Record<string, { href: string; label: string }> = {
-  "Offre d’emploi": { href: "/offres", label: "Offres d’emploi" },
+  "Offre d’emploi": { href: "/offres", label: "Offres d’emploi en RDC" },
   Annonce: { href: "/annonces", label: "Annonces" },
-  "Appel d’offre": { href: "/appels-offres", label: "Appels d’offres" },
+  "Appel d’offre": { href: "/appels-offres", label: "Appels d’offres en RDC" },
 };
 
 // Valeurs attendues par Google pour employmentType.

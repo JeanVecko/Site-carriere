@@ -143,6 +143,13 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing
 .pub-job-arrow { align-items: center; border: 1px solid var(--pub-border); border-radius: 50%; color: var(--pub-navy); display: flex; height: 34px; justify-content: center; transition: background .15s, color .15s; width: 34px; }
 .pub-job:hover .pub-job-arrow { background: var(--pub-navy); border-color: var(--pub-navy); color: #fff; }
 .pub-more { display: flex; justify-content: center; margin-top: 22px; }
+/* Pages numérotées des listes (/offres/page/2) */
+.pub-pages { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 24px; }
+.pub-pages a { align-items: center; background: var(--pub-card); border: 1px solid var(--pub-border); border-radius: 10px; color: var(--pub-text); display: inline-flex; font-size: 14.5px; font-weight: 600; gap: 5px; height: 44px; justify-content: center; min-width: 44px; padding: 0 10px; text-decoration: none; }
+.pub-pages a:hover { border-color: var(--pub-gold-2); }
+.pub-pages a[aria-current] { background: var(--pub-gold); border-color: var(--pub-gold); color: #092d63; }
+.pub-pages-gap { color: var(--pub-muted); }
+@media (max-width: 560px) { .pub-pages { gap: 6px; } .pub-pages a { min-width: 40px; padding: 0 6px; } .pub-pages-step span, .pub-pages-gap { display: none; } }
 .pub-empty { background: var(--pub-card); border: 1px dashed #c9d3e1; border-radius: var(--pub-radius); color: var(--pub-muted); padding: 34px 20px; text-align: center; }
 
 /* ----- Bandeau réseaux ----- */
