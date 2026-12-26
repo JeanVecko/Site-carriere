@@ -5,6 +5,7 @@ import {
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import HomeOfferCard from "./components/HomeOfferCard";
+import HomeFeaturedCard from "./components/HomeFeaturedCard";
 import "./home-latest.css";
 import SplashScreen from "./components/SplashScreen";
 import HolidayGreeting from "./components/HolidayGreeting";
@@ -12,7 +13,7 @@ import { CONTRACT_TYPES, isExpired, isTraining } from "./lib/api";
 import AnnouncementTile from "./components/AnnouncementTile";
 import ArticleCard from "./components/ArticleCard";
 import type { Metadata } from "next";
-import { fetchAnnouncements, fetchArticles, SITE_URL } from "./lib/server";
+import { fetchAnnouncements, fetchArticles, fetchCompanies, SITE_URL } from "./lib/server";
 import { cityLabel } from "./lib/cities";
 
 export const revalidate = 43200;
@@ -35,14 +36,17 @@ export const metadata: Metadata = {
 export default async function Home() {
   const [all, articles] = await Promise.all([fetchAnnouncements(), fetchArticles(3)]);
   const open = all.filter((item) => !isExpired(item));
+  // Publications « à la une », toutes catégories : affichées en premier, sans être répétées plus bas.
+  const featured = open.filter((item) => item.featured).slice(0, 3);
+  const companies = featured.some((item) => item.company_slug) ? await fetchCompanies() : [];
   const jobs = open.filter((item) => item.category === "Offre d’emploi");
   // Les 5 dernières offres d’emploi encore ouvertes (l’API trie de la plus récente à la plus ancienne).
-  const latest = jobs.slice(0, 6);
+  const latest = jobs.filter((item) => !featured.includes(item)).slice(0, 6);
   // Les 3 derniers appels d’offres encore ouverts.
-  const tenders = open.filter((item) => item.category === "Appel d’offre").slice(0, 3);
+  const tenders = open.filter((item) => item.category === "Appel d’offre" && !featured.includes(item)).slice(0, 3);
   // Formations ouvertes : la date limite d'inscription la plus proche d'abord.
   const trainings = open
-    .filter(isTraining)
+    .filter((item) => isTraining(item) && !featured.includes(item))
     .sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"))
     .slice(0, 3);
   const cityCounts = new Map<string, number>();
@@ -137,6 +141,17 @@ export default async function Home() {
             <button className="pub-btn pub-btn-dark" type="submit">Rechercher</button>
           </form>
         </div>
+
+        {/* ----- Publications à la une ----- */}
+        {featured.length > 0 && (
+          <section className="pub-container hl hl-featured" aria-label="À la une">
+            <ul>
+              {featured.map((item) => (
+                <HomeFeaturedCard key={String(item.id)} item={item} company={companies.find((company) => company.slug === item.company_slug)} />
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* ----- Dernières offres ----- */}
         <section className="pub-container hl" aria-labelledby="latest-title">
