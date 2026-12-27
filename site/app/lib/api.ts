@@ -187,7 +187,52 @@ export type JobApplication = {
   seen_at: string | null;
   updated_at: string | null;
   created_at: string;
+  education_level: number | null; // niveau d'études déclaré (années après le Diplôme d'État)
+  experience_years: number | null; // années d'expérience déclarées
+  match_score: number | null; // score du tri automatique (null : CV non lisible, à lire soi-même)
+  match_details: MatchDetail[] | null;
+  text_extracted: boolean;
+  last_message_kind?: MessageKind | null; // dernier message envoyé au candidat depuis l'espace
+  last_message_at?: string | null;
 };
+
+// Messages prêts aux candidats ; « status » : statut que prend la candidature à l'envoi.
+export type MessageKind = "entretien" | "preselection" | "retenue" | "refus" | "autre";
+export const MESSAGE_KINDS: Array<{ value: MessageKind; label: string; status: string }> = [
+  { value: "entretien", label: "Invitation à un entretien", status: "Entretien" },
+  { value: "preselection", label: "Candidature présélectionnée", status: "Présélectionnée" },
+  { value: "retenue", label: "Candidature retenue", status: "Retenue" },
+  { value: "refus", label: "Réponse négative", status: "Non retenue" },
+  { value: "autre", label: "Message libre", status: "" },
+];
+
+// Tri automatique des candidatures : critères de l'offre et détail du score.
+export type MatchDetail = { label: string; ok: true | false | "partial" | null; required?: boolean };
+export type MatchCriterion =
+  | { type: "education"; value: number; required: boolean }
+  | { type: "experience"; value: number; required: boolean }
+  | { type: "skill" | "language"; value: string; required: boolean };
+export const EDUCATION_LEVELS = [
+  { value: 0, label: "Diplôme d’État (D6)" },
+  { value: 3, label: "Graduat ou Licence LMD (Bac+3)" },
+  { value: 5, label: "Licence ancien système ou Master (Bac+5)" },
+  { value: 8, label: "Doctorat" },
+];
+export const educationLabel = (value: number | null | undefined) =>
+  value === null || value === undefined ? "" : EDUCATION_LEVELS.find((level) => level.value === value)?.label || `Bac+${value}`;
+// Groupes du tri : 95 %, 85 %, 75 %, 70 %, les autres, puis les CV que la machine ne peut pas lire.
+export const MATCH_GROUPS = [
+  { id: "95", label: "95 % et plus", min: 95 },
+  { id: "85", label: "De 85 à 94 %", min: 85 },
+  { id: "75", label: "De 75 à 84 %", min: 75 },
+  { id: "70", label: "De 70 à 74 %", min: 70 },
+  { id: "autres", label: "Les autres (moins de 70 %)", min: 0 },
+  { id: "illisible", label: "CV à lire vous-même (score non calculable)", min: -1 },
+] as const;
+export function matchGroup(score: number | null | undefined): (typeof MATCH_GROUPS)[number]["id"] {
+  if (score === null || score === undefined) return "illisible";
+  return MATCH_GROUPS.find((group) => group.min >= 0 && score >= group.min)?.id || "autres";
+}
 
 export type AnnouncementMedia = {
   name: string;

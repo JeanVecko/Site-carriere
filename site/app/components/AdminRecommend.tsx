@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Award, CircleCheck, FileText, TriangleAlert, X } from "lucide-react";
-import { APPLICATION_STATUSES, adminHeaders, apiRequest, decodeEntities, formatDate, type ApplicationStatus, type Recruiter } from "../lib/api";
+import { APPLICATION_STATUSES, EDUCATION_LEVELS, adminHeaders, apiRequest, decodeEntities, formatDate, type ApplicationStatus, type Recruiter } from "../lib/api";
 
 type Summary = {
   offers: Array<{ id: number | string; title: string; deadline: string | null; open: boolean; applications: number; recommended: number }>;
@@ -74,6 +74,8 @@ export default function AdminRecommend({ recruiter, notify, onClose, onSent }: {
           email: values.get("email"),
           phone: values.get("phone"),
           recommendation: values.get("recommendation"),
+          education_level: values.get("education_level") === "" ? null : Number(values.get("education_level")),
+          experience_years: values.get("experience_years") === "" ? null : Number(values.get("experience_years")),
           consent: values.get("consent") === "on",
           cv: { name: file.name, dataUrl },
         }),
@@ -180,6 +182,23 @@ export default function AdminRecommend({ recruiter, notify, onClose, onSent }: {
                   <label className="rec-field">
                     <span>E-mail</span>
                     <input name="email" type="email" maxLength={160} />
+                  </label>
+                </div>
+                <div className="adm-reco-row adm-reco-row-2">
+                  <label className="rec-field">
+                    <span>Niveau d’études</span>
+                    <select name="education_level" defaultValue="">
+                      <option value="">Non précisé</option>
+                      {EDUCATION_LEVELS.map((level) => (
+                        <option key={level.value} value={level.value}>
+                          {level.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="rec-field">
+                    <span>Années d’expérience</span>
+                    <input name="experience_years" type="number" min={0} max={40} step={1} />
                   </label>
                 </div>
                 <label className="rec-field">

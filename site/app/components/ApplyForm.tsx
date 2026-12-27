@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { CircleCheck, FileText, Lock, Send, TriangleAlert } from "lucide-react";
-import { apiRequest } from "../lib/api";
+import { EDUCATION_LEVELS, apiRequest } from "../lib/api";
 import { visitSource } from "../lib/visitSource";
 
 const CV_MAX_BYTES = 2 * 1024 * 1024;
@@ -55,6 +55,8 @@ export default function ApplyForm({ offerId, company }: { offerId: number | stri
           email: values.get("email"),
           phone: values.get("phone"),
           message: values.get("message"),
+          education_level: values.get("education_level") === "" ? null : Number(values.get("education_level")),
+          experience_years: values.get("experience_years") === "" ? null : Number(values.get("experience_years")),
           consent: values.get("consent") === "on",
           website: values.get("website"),
           cv: { name: file.name, dataUrl },
@@ -93,6 +95,25 @@ export default function ApplyForm({ offerId, company }: { offerId: number | stri
         <span>Téléphone *</span>
         <input name="phone" type="tel" required maxLength={30} autoComplete="tel" placeholder="+243 …" />
       </label>
+      <div className="apf-row">
+        <label className="rec-field">
+          <span>Niveau d’études *</span>
+          <select name="education_level" required defaultValue="">
+            <option value="" disabled>
+              Choisir…
+            </option>
+            {EDUCATION_LEVELS.map((level) => (
+              <option key={level.value} value={level.value}>
+                {level.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="rec-field">
+          <span>Années d’expérience dans ce métier *</span>
+          <input name="experience_years" type="number" required min={0} max={40} step={1} inputMode="numeric" placeholder="Ex. 3" />
+        </label>
+      </div>
       <div className="rec-field">
         <span>CV en PDF (2 Mo maximum) *</span>
         <label className={`apf-file${fileName ? " has-file" : ""}`}>

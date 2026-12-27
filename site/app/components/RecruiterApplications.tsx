@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Award, Download, FileSpreadsheet, Inbox, Mail, Phone, Save, TriangleAlert, Users } from "lucide-react";
+import { Award, ChevronDown, Download, FileSpreadsheet, Inbox, Mail, Phone, Save, Send, SlidersHorizontal, TriangleAlert, Users } from "lucide-react";
+import RecruiterCriteria from "./RecruiterCriteria";
+import RecruiterMessage from "./RecruiterMessage";
 import {
   API_BASE,
   APPLICATION_STATUSES,
@@ -10,11 +12,15 @@ import {
   decodeEntities,
   formatDate,
   recruiterHeaders,
+  MATCH_GROUPS,
+  MESSAGE_KINDS,
+  educationLabel,
+  matchGroup,
   type ApplicationStatus,
   type JobApplication,
 } from "../lib/api";
 
-type OfferRef = { id: number | string; title: string; applications?: number };
+type OfferRef = { id: number | string; title: string; applications?: number; hidden?: boolean };
 
 const statusLabel = (value: ApplicationStatus) => APPLICATION_STATUSES.find((entry) => entry.value === value)?.label || value;
 const whatsappHref = (phone: string) => {
@@ -29,13 +35,16 @@ const whatsappHref = (phone: string) => {
 function exportCsv(list: JobApplication[], organization: string) {
   const cell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
   const rows = [
-    ["Date", "Offre", "Nom", "E-mail", "Téléphone", "Statut", "Recommandé par Carrières RDC", "Message", "Note interne"],
+    ["Score", "Date", "Offre", "Nom", "E-mail", "Téléphone", "Niveau d’études", "Années d’expérience", "Statut", "Recommandé par Carrières RDC", "Message", "Note interne"],
     ...list.map((item) => [
+      item.match_score === null ? "Non calculable" : `${item.match_score} %`,
       formatDate(item.created_at),
       decodeEntities(item.offer_title),
       item.full_name,
       item.email,
       item.phone,
+      educationLabel(item.education_level),
+      item.experience_years ?? "",
       statusLabel(item.status),
       item.source === "carrieres" ? "Oui" : "",
       item.message,
@@ -68,6 +77,8 @@ export default function RecruiterApplications({
   const [status, setStatus] = useState("");
   const [onlyRecommended, setOnlyRecommended] = useState(false);
   const [search, setSearch] = useState("");
+  const [group, setGroup] = useState("");
+  const [editingCriteria, setEditingCriteria] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -91,9 +102,12 @@ export default function RecruiterApplications({
         (!offer || String(item.announcement_id) === offer) &&
         (!status || item.status === status) &&
         (!onlyRecommended || item.source === "carrieres") &&
+        (!group || matchGroup(item.match_score) === group) &&
         (!term || `${item.full_name} ${item.email} ${item.phone}`.toLowerCase().includes(term))
-    );
-  }, [list, offer, status, onlyRecommended, search]);
+    )
+      // Meilleurs scores d'abord ; CV non lisibles à la fin ; à score égal, la plus récente.
+      .sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1) || b.created_at.localeCompare(a.created_at));
+  }, [list, offer, status, onlyRecommended, group, search]);
 
   const replace = (updated: JobApplication) => setList((current) => (current || []).map((item) => (item.id === updated.id ? updated : item)));
 
@@ -123,11 +137,18 @@ export default function RecruiterApplications({
           {total > 0 && <span className="rap-count">{total}</span>}
           {unseen > 0 && <span className="rap-new">{unseen} nouvelle{unseen > 1 ? "s" : ""}</span>}
         </h2>
-        {shown.length > 0 && (
-          <button type="button" className="pub-btn pub-btn-outline rec-btn-sm" onClick={() => exportCsv(shown, organization)}>
-            <FileSpreadsheet size={15} /> Exporter pour Excel
-          </button>
-        )}
+        <div className="rap-head-actions">
+          {offers.length > 0 && (
+            <button type="button" className="pub-btn pub-btn-navy rec-btn-sm" onClick={() => setEditingCriteria(true)}>
+              <SlidersHorizontal size={15} /> Critères de tri
+            </button>
+          )}
+          {shown.length > 0 && (
+            <button type="button" className="pub-btn pub-btn-outline rec-btn-sm" onClick={() => exportCsv(shown, organization)}>
+              <FileSpreadsheet size={15} /> Exporter pour Excel
+            </button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -171,6 +192,17 @@ export default function RecruiterApplications({
               </select>
             </label>
             <label className="rec-field">
+              <span>Score</span>
+              <select value={group} onChange={(event) => setGroup(event.target.value)}>
+                <option value="">Tous les scores</option>
+                {MATCH_GROUPS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="rec-field">
               <span>Rechercher</span>
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom, e-mail, téléphone" />
             </label>
@@ -183,13 +215,37 @@ export default function RecruiterApplications({
           {shown.length === 0 ? (
             <p className="rec-muted rec-pad">Aucune candidature ne correspond à ces filtres.</p>
           ) : (
-            <ul className="rap-list">
-              {shown.map((item) => (
-                <ApplicationCard key={String(item.id)} item={item} onUpdated={(updated) => { replace(updated); onChange(); }} />
-              ))}
-            </ul>
+            <>
+              <p className="rap-sortnote">
+                Classement automatique d’après les critères de chaque offre (diplôme, expérience, compétences, langues). Il
+                aide à trier : aucun candidat n’est écarté, et vous gardez la décision.
+              </p>
+              <ul className="rap-list">
+                {MATCH_GROUPS.map((entry) => {
+                  const items = shown.filter((item) => matchGroup(item.match_score) === entry.id);
+                  if (!items.length) return null;
+                  return [
+                    <li key={`g-${entry.id}`} className={`rap-group is-${entry.id}`}>
+                      <strong>{entry.label}</strong>
+                      <span>{items.length} candidat{items.length > 1 ? "s" : ""}</span>
+                    </li>,
+                    ...items.map((item) => (
+                      <ApplicationCard key={String(item.id)} item={item} organization={organization} onUpdated={(updated) => { replace(updated); onChange(); }} />
+                    )),
+                  ];
+                })}
+              </ul>
+            </>
           )}
         </>
+      )}
+      {editingCriteria && (
+        <RecruiterCriteria
+          offers={offers.filter((entry) => !entry.hidden || Number(entry.applications || 0) > 0)}
+          initialOffer={offer}
+          onClose={() => setEditingCriteria(false)}
+          onSaved={() => void load()}
+        />
       )}
       <p className="rec-muted rap-foot">
         Les candidatures et les CV sont effacés automatiquement 6 mois après leur envoi. Pensez à exporter ou à télécharger ce
@@ -199,11 +255,14 @@ export default function RecruiterApplications({
   );
 }
 
-function ApplicationCard({ item, onUpdated }: { item: JobApplication; onUpdated: (item: JobApplication) => void }) {
+function ApplicationCard({ item, organization, onUpdated }: { item: JobApplication; organization: string; onUpdated: (item: JobApplication) => void }) {
+  const [writing, setWriting] = useState(false);
   const [note, setNote] = useState(item.recruiter_note);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const recommended = item.source === "carrieres";
+  const [showDetails, setShowDetails] = useState(false);
+  const scoreClass = `is-${matchGroup(item.match_score)}`;
 
   async function update(body: { status?: ApplicationStatus; note?: string }, label: string) {
     setBusy(label);
@@ -262,6 +321,10 @@ function ApplicationCard({ item, onUpdated }: { item: JobApplication; onUpdated:
             {decodeEntities(item.offer_title)} · reçue le {formatDate(item.created_at)}
           </small>
         </div>
+        <div className="rap-side">
+        <span className={`rap-score ${scoreClass}`} title="Score du tri automatique">
+          {item.match_score === null ? "—" : `${item.match_score} %`}
+        </span>
         <label className="rap-status">
           <span className="sr-only">Statut</span>
           <select
@@ -277,6 +340,7 @@ function ApplicationCard({ item, onUpdated }: { item: JobApplication; onUpdated:
             ))}
           </select>
         </label>
+        </div>
       </div>
 
       <div className="rap-contacts">
@@ -297,6 +361,33 @@ function ApplicationCard({ item, onUpdated }: { item: JobApplication; onUpdated:
         )}
       </div>
 
+      {(item.education_level !== null || item.experience_years !== null) && (
+        <p className="rap-declared">
+          {educationLabel(item.education_level)}
+          {item.education_level !== null && item.experience_years !== null ? " · " : ""}
+          {item.experience_years !== null ? `${item.experience_years} an${item.experience_years > 1 ? "s" : ""} d’expérience` : ""}
+        </p>
+      )}
+
+      {item.match_details && item.match_details.length > 0 && (
+        <div className="rap-why">
+          <button type="button" className="rap-why-toggle" aria-expanded={showDetails} onClick={() => setShowDetails((open) => !open)}>
+            <ChevronDown size={15} aria-hidden="true" /> {item.match_score === null ? "Pourquoi pas de score ?" : "Pourquoi ce score ?"}
+          </button>
+          {showDetails && (
+            <ul>
+              {item.match_details.map((detail, index) => (
+                <li key={index} className={detail.ok === true ? "is-ok" : detail.ok === "partial" ? "is-partial" : "is-no"}>
+                  <span aria-hidden="true">{detail.ok === true ? "✓" : detail.ok === "partial" ? "≈" : "✗"}</span>
+                  {detail.label}
+                  {detail.required && <em>indispensable</em>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {recommended && item.recommendation && (
         <div className="rap-reco">
           <strong>Pourquoi nous recommandons ce profil</strong>
@@ -309,6 +400,11 @@ function ApplicationCard({ item, onUpdated }: { item: JobApplication; onUpdated:
         {item.has_cv && (
           <button type="button" className="pub-btn pub-btn-gold rec-btn-sm" onClick={() => void downloadCv()} disabled={busy === "cv"}>
             <Download size={15} /> {busy === "cv" ? "Téléchargement…" : "Télécharger le CV"}
+          </button>
+        )}
+        {(item.email || item.phone) && (
+          <button type="button" className="pub-btn pub-btn-navy rec-btn-sm" onClick={() => setWriting(true)}>
+            <Send size={15} /> Écrire au candidat
           </button>
         )}
         <label className="rap-note">
@@ -327,10 +423,27 @@ function ApplicationCard({ item, onUpdated }: { item: JobApplication; onUpdated:
           </button>
         )}
       </div>
+      {item.last_message_at && (
+        <p className="rap-sent">
+          <Send size={13} aria-hidden="true" /> {MESSAGE_KINDS.find((entry) => entry.value === item.last_message_kind)?.label || "Message"} : e-mail envoyé le {formatDate(item.last_message_at)}
+        </p>
+      )}
       {error && (
         <p className="rec-alert" role="alert">
           <TriangleAlert size={16} /> {error}
         </p>
+      )}
+      {writing && (
+        <RecruiterMessage
+          item={item}
+          organization={organization}
+          whatsapp={item.phone ? whatsappHref(item.phone) : ""}
+          onClose={() => setWriting(false)}
+          onSent={(updated) => {
+            setWriting(false);
+            onUpdated(updated);
+          }}
+        />
       )}
     </li>
   );

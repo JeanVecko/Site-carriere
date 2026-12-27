@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer';
 import { neonConfig, Pool } from '@neondatabase/serverless';
 import ws from 'ws';
 import { registerActivityRoutes } from './activity.js';
+import { EDUCATION_LEVELS, cleanCriteria, extractPdfText, scoreApplication, suggestCriteria } from './matching.js';
 
 neonConfig.webSocketConstructor = ws;
 const app = express();
@@ -444,6 +445,25 @@ async function migrateDatabase() {
   await rawQuery('CREATE INDEX IF NOT EXISTS job_applications_org_idx ON job_applications (organization_id, created_at DESC)');
   await rawQuery('CREATE INDEX IF NOT EXISTS job_applications_offer_idx ON job_applications (announcement_id)');
   await rawQuery('CREATE UNIQUE INDEX IF NOT EXISTS job_applications_unique_idx ON job_applications (announcement_id, lower(email)) WHERE email <> \'\'');
+  // Tri automatique : critères de l'offre (choisis par le recruteur, sinon proposés d'après le texte de l'offre),
+  // texte du CV (chiffré comme le CV), réponses du formulaire et score obtenu.
+  await rawQuery('ALTER TABLE announcements ADD COLUMN IF NOT EXISTS match_criteria JSONB');
+  await rawQuery('ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS cv_text BYTEA');
+  await rawQuery('ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS text_extracted BOOLEAN NOT NULL DEFAULT FALSE');
+  await rawQuery('ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS education_level INTEGER');
+  await rawQuery('ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS experience_years INTEGER');
+  await rawQuery('ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS match_score INTEGER');
+  await rawQuery('ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS match_details JSONB');
+  // Messages envoyés aux candidats depuis l'espace recruteur (type et date seulement, pas le texte).
+  await rawQuery(`CREATE TABLE IF NOT EXISTS application_messages (
+    id BIGSERIAL PRIMARY KEY,
+    application_id BIGINT NOT NULL REFERENCES job_applications(id) ON DELETE CASCADE,
+    organization_id BIGINT NOT NULL,
+    kind TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await rawQuery('CREATE INDEX IF NOT EXISTS application_messages_app_idx ON application_messages (application_id, created_at DESC)');
+  await rawQuery('CREATE INDEX IF NOT EXISTS application_messages_org_idx ON application_messages (organization_id, created_at DESC)');
   // Les publications de démonstration ne sont plus insérées automatiquement : une base vide reste vide
   // (sinon elles réapparaîtraient à chaque redémarrage de l'API après leur suppression).
 }
@@ -1279,6 +1299,8 @@ app.put('/api/announcements/:id', requireAdmin, async (request, response) => {
   );
   if (values[0] !== existing.rows[0].title && !Number(existing.rows[0].views)) await assignOfferSlug(request.params.id, values[0]);
   response.json({ id: request.params.id });
+  // Texte de l'offre modifié : les critères proposés changent, les scores des candidatures sont recalculés.
+  rescoreOffer(request.params.id).catch((rescoreError) => console.error('Scores non recalculés :', rescoreError.message));
 });
 
 // Prolongation (ou modification) de la date limite d'une offre par l'administrateur.
@@ -1538,6 +1560,8 @@ app.post('/api/admin/recruiters', requireAdmin, safe(async (request, response) =
   if (taken.rows[0]) return response.status(409).json({ error: 'Un compte existe déjà avec cette adresse e-mail.' });
 
   const org = await findOrCreateOrganization({ name: organization });
+  // Candidatures sur le site actives dès l'ouverture de l'espace (l'administrateur peut les couper).
+  await pool.query('UPDATE organizations SET applications_enabled = TRUE WHERE id = $1', [org.id]);
   // Mot de passe inutilisable tant que le recruteur n'a pas choisi le sien avec le lien d'activation.
   const unusable = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
   const user = await pool.query(
@@ -2301,14 +2325,68 @@ function readApplicant(body) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Adresse e-mail invalide.' };
   if (phone && phone.replace(/\D/g, '').length < 9) return { error: 'Numéro de téléphone invalide.' };
   if (body.consent !== true) return { error: 'L’accord pour transmettre le CV à l’entreprise est obligatoire.' };
-  return { values: { fullName, email, phone } };
+  // Niveau d'études et années d'expérience déclarés (servent au tri automatique).
+  const education = body.education_level === undefined || body.education_level === '' || body.education_level === null ? null : Number(body.education_level);
+  if (education !== null && !EDUCATION_LEVELS.some((level) => level.value === education)) return { error: 'Niveau d’études invalide.' };
+  const experience = body.experience_years === undefined || body.experience_years === '' || body.experience_years === null ? null : Number(body.experience_years);
+  if (experience !== null && !(Number.isInteger(experience) && experience >= 0 && experience <= 40)) return { error: 'Indiquez vos années d’expérience (de 0 à 40).' };
+  return { values: { fullName, email, phone, education, experience } };
+}
+
+// Critères de tri d'une offre : ceux du recruteur, sinon ceux proposés d'après le texte de l'offre.
+const offerCriteria = (offer) => (Array.isArray(offer.match_criteria) && offer.match_criteria.length ? offer.match_criteria : suggestCriteria(offer));
+
+// Texte d'un CV en PDF (vide s'il s'agit d'un scan ou si la lecture échoue : le score est alors « non calculable »).
+async function cvTextOf(buffer) {
+  try {
+    return await extractPdfText(buffer);
+  } catch (error) {
+    console.error('Texte du CV illisible :', error.message);
+    return '';
+  }
+}
+
+// Score et détail d'une candidature, prêts à enregistrer.
+function matchColumns(offer, text, education, experience) {
+  const { score, details } = scoreApplication({ criteria: offerCriteria(offer), title: offer.title, cvText: text, answers: { education: education ?? undefined, experience: experience ?? undefined } });
+  return { score, details: JSON.stringify(details) };
+}
+
+// Recalcule les scores d'une offre (critères modifiés par le recruteur).
+async function rescoreOffer(offerId) {
+  const offer = (await pool.query('SELECT id, title, description, match_criteria FROM announcements WHERE id = $1', [offerId])).rows[0];
+  if (!offer) return;
+  const rows = (await pool.query('SELECT id, cv_text, education_level, experience_years FROM job_applications WHERE announcement_id = $1 AND text_extracted', [offerId])).rows;
+  for (const row of rows) {
+    let text = '';
+    try { text = row.cv_text ? decryptCv(row.cv_text).toString('utf8') : ''; } catch { text = ''; }
+    const match = matchColumns(offer, text, row.education_level, row.experience_years);
+    await pool.query('UPDATE job_applications SET match_score = $2, match_details = $3 WHERE id = $1', [row.id, match.score, match.details]);
+  }
+}
+
+// Candidatures reçues avant le tri automatique : texte lu et score calculé à l'ouverture de l'espace (10 à la fois).
+async function scorePendingApplications(organizationId) {
+  const rows = (await pool.query(
+    `SELECT j.id, j.cv, j.education_level, j.experience_years, a.id AS offer_id, a.title, a.description, a.match_criteria
+     FROM job_applications j JOIN announcements a ON a.id = j.announcement_id
+     WHERE j.organization_id = $1 AND NOT j.text_extracted AND j.cv IS NOT NULL ORDER BY j.created_at DESC LIMIT 10`,
+    [organizationId]
+  )).rows;
+  for (const row of rows) {
+    let text = '';
+    try { text = await cvTextOf(decryptCv(row.cv)); } catch { text = ''; }
+    const match = matchColumns(row, text, row.education_level, row.experience_years);
+    await pool.query('UPDATE job_applications SET cv_text = $2, text_extracted = TRUE, match_score = $3, match_details = $4 WHERE id = $1',
+      [row.id, text ? encryptCv(Buffer.from(text, 'utf8')) : null, match.score, match.details]);
+  }
 }
 
 // Offre ouverte aux candidatures sur le site : offre d'emploi en ligne, date limite non dépassée, entreprise partenaire active.
 async function applicableOffer(id) {
   if (!/^\d+$/.test(String(id))) return null;
   const result = await pool.query(
-    `SELECT a.id, a.title, a.organization_id, o.name AS organization
+    `SELECT a.id, a.title, a.description, a.match_criteria, a.organization_id, o.name AS organization
      FROM announcements a JOIN organizations o ON o.id = a.organization_id
      WHERE a.id = $1 AND a.category = 'Offre d’emploi' AND a.filled_at IS NULL
        AND (a.deadline IS NULL OR a.deadline >= ${TODAY_KINSHASA_SQL})
@@ -2374,15 +2452,21 @@ app.post('/api/announcements/:id/applications', safe(async (request, response) =
   if (error) return response.status(400).json({ error });
   if (!values.email) return response.status(400).json({ error: 'Indiquez votre adresse e-mail.' });
   if (!values.phone) return response.status(400).json({ error: 'Indiquez votre numéro de téléphone.' });
+  if (values.education === null) return response.status(400).json({ error: 'Indiquez votre niveau d’études.' });
+  if (values.experience === null) return response.status(400).json({ error: 'Indiquez vos années d’expérience.' });
   const { cv, error: cvError } = readCv(request.body.cv, true);
   if (cvError) return response.status(400).json({ error: cvError });
   const message = clean(request.body.message).slice(0, 2000);
   if (tooManyApplications(request)) return response.status(429).json({ error: 'Trop de candidatures envoyées depuis cette connexion. Réessayez dans une heure.' });
+  const text = await cvTextOf(cv.buffer);
+  const match = matchColumns(offer, text, values.education, values.experience);
   const created = await pool.query(
-    `INSERT INTO job_applications (announcement_id, organization_id, source, full_name, email, phone, message, cv_name, cv_size, cv)
-     VALUES ($1, $2, 'candidat', $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO job_applications (announcement_id, organization_id, source, full_name, email, phone, message, cv_name, cv_size, cv,
+       cv_text, text_extracted, education_level, experience_years, match_score, match_details)
+     VALUES ($1, $2, 'candidat', $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14)
      ON CONFLICT DO NOTHING RETURNING id`,
-    [offer.id, offer.organization_id, values.fullName, values.email, values.phone, message, cv.name, cv.buffer.length, encryptCv(cv.buffer)]
+    [offer.id, offer.organization_id, values.fullName, values.email, values.phone, message, cv.name, cv.buffer.length, encryptCv(cv.buffer),
+      text ? encryptCv(Buffer.from(text, 'utf8')) : null, values.education, values.experience, match.score, match.details]
   );
   if (!created.rows[0]) return response.status(409).json({ error: 'Vous avez déjà postulé à cette offre avec cette adresse e-mail.' });
   // Compté comme un clic « Postuler » (canal « Candidature sur Carrières RDC ») dans les statistiques et le bilan.
@@ -2399,11 +2483,15 @@ app.post('/api/announcements/:id/applications', safe(async (request, response) =
 }));
 
 const RECRUITER_APPLICATION_COLUMNS = `j.id, j.announcement_id, a.title AS offer_title, j.source, j.full_name, j.email, j.phone, j.message,
-  j.recommendation, j.cv_name, j.cv_size, (j.cv IS NOT NULL) AS has_cv, j.status, j.recruiter_note, j.seen_at, j.updated_at, j.created_at`;
+  j.recommendation, j.cv_name, j.cv_size, (j.cv IS NOT NULL) AS has_cv, j.status, j.recruiter_note, j.seen_at, j.updated_at, j.created_at,
+  j.education_level, j.experience_years, j.match_score, j.match_details, j.text_extracted,
+  (SELECT m.kind FROM application_messages m WHERE m.application_id = j.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_kind,
+  (SELECT MAX(m.created_at) FROM application_messages m WHERE m.application_id = j.id) AS last_message_at`;
 
 // Espace recruteur : candidatures reçues (toutes ses offres, ou une seule avec ?offer=12).
 app.get('/api/recruiter/applications', requireRecruiter, safe(async (request, response) => {
   const offerId = /^\d+$/.test(String(request.query.offer || '')) ? String(request.query.offer) : null;
+  await scorePendingApplications(request.user.organization_id);
   const result = await pool.query(
     `SELECT ${RECRUITER_APPLICATION_COLUMNS}
      FROM job_applications j JOIN announcements a ON a.id = j.announcement_id
@@ -2453,6 +2541,77 @@ app.patch('/api/recruiter/applications/:id', requireRecruiter, safe(async (reque
   response.json(result.rows[0]);
 }));
 
+// Message au candidat (modèle relu par le recruteur) : envoyé par e-mail, la réponse du candidat va au recruteur.
+// Le statut de la candidature suit le type de message.
+const MESSAGE_STATUS = { preselection: 'preselectionnee', entretien: 'entretien', retenue: 'retenue', refus: 'non_retenue', autre: null };
+const MESSAGES_PER_APPLICATION = 10;
+const MESSAGES_PER_DAY = 100;
+app.post('/api/recruiter/applications/:id/message', requireRecruiter, safe(async (request, response) => {
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Candidature introuvable.' });
+  const kind = clean(request.body?.kind);
+  if (!Object.hasOwn(MESSAGE_STATUS, kind)) return response.status(400).json({ error: 'Type de message invalide.' });
+  const subject = clean(request.body?.subject).replace(/\s+/g, ' ').slice(0, 160);
+  const text = typeof request.body?.text === 'string' ? request.body.text.replace(/\r\n/g, '\n').trim() : '';
+  if (subject.length < 3) return response.status(400).json({ error: 'Indiquez l’objet du message.' });
+  if (text.length < 20) return response.status(400).json({ error: 'Le message est trop court.' });
+  if (text.length > 4000) return response.status(400).json({ error: 'Le message est trop long (4 000 caractères au maximum).' });
+  const application = (await pool.query(
+    `SELECT j.id, j.email, o.name AS organization,
+            (SELECT COUNT(*) FROM application_messages m WHERE m.application_id = j.id)::int AS sent,
+            (SELECT COUNT(*) FROM application_messages m WHERE m.organization_id = j.organization_id AND m.created_at > NOW() - INTERVAL '24 hours')::int AS sent_today
+     FROM job_applications j JOIN organizations o ON o.id = j.organization_id
+     WHERE j.id = $1 AND j.organization_id = $2`,
+    [request.params.id, request.user.organization_id]
+  )).rows[0];
+  if (!application) return response.status(404).json({ error: 'Candidature introuvable.' });
+  if (!application.email) return response.status(400).json({ error: 'Ce candidat n’a pas d’adresse e-mail : contactez-le par téléphone ou WhatsApp.' });
+  if (application.sent >= MESSAGES_PER_APPLICATION) return response.status(429).json({ error: 'Limite de messages atteinte pour ce candidat. Écrivez-lui directement par e-mail.' });
+  if (application.sent_today >= MESSAGES_PER_DAY) return response.status(429).json({ error: 'Limite de messages atteinte pour aujourd’hui. Réessayez demain.' });
+  try {
+    await sendTransactionalEmail({
+      to: application.email,
+      replyTo: request.user.email,
+      subject,
+      text: `${text}\n\n—\nMessage de ${application.organization}, envoyé par Carrières RDC. Répondez à cet e-mail pour écrire à l’entreprise.\nNe payez jamais pour obtenir un emploi ou un entretien. En cas de demande d’argent, prévenez-nous : ${frontendUrl}/#contact`,
+    });
+  } catch (mailError) {
+    console.error('Message au candidat non envoyé :', mailError.message);
+    return response.status(502).json({ error: 'Le message n’est pas parti. Réessayez dans un instant.' });
+  }
+  await pool.query('INSERT INTO application_messages (application_id, organization_id, kind) VALUES ($1, $2, $3)', [application.id, request.user.organization_id, kind]);
+  const result = await pool.query(
+    `UPDATE job_applications j SET status = COALESCE($3, j.status), seen_at = COALESCE(j.seen_at, NOW()), updated_at = NOW()
+     FROM announcements a WHERE j.id = $1 AND j.organization_id = $2 AND a.id = j.announcement_id
+     RETURNING ${RECRUITER_APPLICATION_COLUMNS}`,
+    [application.id, request.user.organization_id, MESSAGE_STATUS[kind]]
+  );
+  response.json(result.rows[0]);
+}));
+
+// Critères de tri d'une offre : ceux enregistrés par le recruteur, sinon ceux proposés d'après le texte de l'offre.
+app.get('/api/recruiter/offers/:id/criteria', requireRecruiter, safe(async (request, response) => {
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Offre introuvable.' });
+  const offer = (await pool.query('SELECT id, title, description, match_criteria FROM announcements WHERE id = $1 AND organization_id = $2', [request.params.id, request.user.organization_id])).rows[0];
+  if (!offer) return response.status(404).json({ error: 'Offre introuvable.' });
+  response.json({ criteria: offerCriteria(offer), custom: Array.isArray(offer.match_criteria) && offer.match_criteria.length > 0, education_levels: EDUCATION_LEVELS });
+}));
+
+// Le recruteur modifie ses critères (ou revient aux critères proposés avec { reset: true }) : les scores sont recalculés.
+app.put('/api/recruiter/offers/:id/criteria', requireRecruiter, safe(async (request, response) => {
+  if (!/^\d+$/.test(request.params.id)) return response.status(404).json({ error: 'Offre introuvable.' });
+  let saved = null;
+  if (!request.body?.reset) {
+    const { criteria, error } = cleanCriteria(request.body?.criteria);
+    if (error) return response.status(400).json({ error });
+    saved = JSON.stringify(criteria);
+  }
+  const updated = await pool.query('UPDATE announcements SET match_criteria = $3 WHERE id = $1 AND organization_id = $2 RETURNING id, title, description, match_criteria',
+    [request.params.id, request.user.organization_id, saved]);
+  if (!updated.rows[0]) return response.status(404).json({ error: 'Offre introuvable.' });
+  await rescoreOffer(updated.rows[0].id);
+  response.json({ criteria: offerCriteria(updated.rows[0]), custom: saved !== null, education_levels: EDUCATION_LEVELS });
+}));
+
 // Administrateur : active ou coupe les candidatures sur le site pour une entreprise partenaire.
 app.patch('/api/admin/recruiters/:id/applications', requireAdmin, safe(async (request, response) => {
   const recruiter = await recruiterOrganization(request.params.id);
@@ -2497,11 +2656,15 @@ app.post('/api/admin/announcements/:id/recommendations', requireAdmin, safe(asyn
   if (recommendation.length < 20) return response.status(400).json({ error: 'Expliquez en quelques mots pourquoi vous recommandez ce candidat (20 caractères au moins).' });
   const { cv, error: cvError } = readCv(request.body.cv, true);
   if (cvError) return response.status(400).json({ error: cvError });
+  const text = await cvTextOf(cv.buffer);
+  const match = matchColumns(offer, text, values.education, values.experience);
   const created = await pool.query(
-    `INSERT INTO job_applications (announcement_id, organization_id, source, full_name, email, phone, recommendation, cv_name, cv_size, cv)
-     VALUES ($1, $2, 'carrieres', $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO job_applications (announcement_id, organization_id, source, full_name, email, phone, recommendation, cv_name, cv_size, cv,
+       cv_text, text_extracted, education_level, experience_years, match_score, match_details)
+     VALUES ($1, $2, 'carrieres', $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14)
      ON CONFLICT DO NOTHING RETURNING id, created_at`,
-    [offer.id, offer.organization_id, values.fullName, values.email, values.phone, recommendation, cv.name, cv.buffer.length, encryptCv(cv.buffer)]
+    [offer.id, offer.organization_id, values.fullName, values.email, values.phone, recommendation, cv.name, cv.buffer.length, encryptCv(cv.buffer),
+      text ? encryptCv(Buffer.from(text, 'utf8')) : null, values.education, values.experience, match.score, match.details]
   );
   if (!created.rows[0]) return response.status(409).json({ error: 'Ce candidat (même e-mail) est déjà dans les candidatures de cette offre.' });
   response.status(201).json(created.rows[0]);
