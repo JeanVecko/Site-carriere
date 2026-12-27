@@ -17,7 +17,8 @@ const STOP_WORDS = new Set(('a au aux avec bon bonne bonnes bons ce ces cette da
   + 'avoir capacite capable connaissance connaissances maitrise maitriser bonne excellente excellent parfaite parfait '
   + 'requis requise souhaite souhaitee souhaitable atout serait apprecie appreciee obligatoire obligatoires niveau domaine '
   + 'similaire similaires equivalent autre autres etc profil recherche candidat candidate experience experiences '
-  + 'diplome universitaire formation preuve sens esprit aptitude aptitudes faire etre lors afin ainsi').split(' '));
+  + 'diplome universitaire formation preuve sens esprit aptitude aptitudes faire etre lors afin ainsi '
+  + 'deux trois quatre cinq six sept huit neuf dix quinze dont mois professionnelle professionnel pertinente pertinent poste').split(' '));
 
 // Mots équivalents : un critère qui contient la clé est satisfait si le CV contient l'un des mots.
 const SYNONYMS = {
