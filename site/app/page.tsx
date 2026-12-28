@@ -8,7 +8,6 @@ import HomeOfferCard from "./components/HomeOfferCard";
 import HomeFeaturedCard from "./components/HomeFeaturedCard";
 import "./home-latest.css";
 import SplashScreen from "./components/SplashScreen";
-import HolidayGreeting from "./components/HolidayGreeting";
 import { CONTRACT_TYPES, isExpired, isTraining } from "./lib/api";
 import AnnouncementTile from "./components/AnnouncementTile";
 import ArticleCard from "./components/ArticleCard";
@@ -66,7 +65,6 @@ export default async function Home() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <SplashScreen />
-      <HolidayGreeting />
       <SiteHeader />
       <main className="home">
         {/* ----- Bandeau ----- */}
