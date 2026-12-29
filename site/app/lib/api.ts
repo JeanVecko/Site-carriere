@@ -1,3 +1,5 @@
+import { canRelay } from "./relay";
+
 export const API_BASE = (
   process.env.NEXT_PUBLIC_CARRIERES_API_URL ||
   (process.env.NODE_ENV === "production"
@@ -292,6 +294,19 @@ export function adminHeaders(): Record<string, string> {
 // Connexion mobile instable ou serveur qui redémarre : nouvel essai après 2 s, puis après 5 s.
 const RETRY_DELAYS = [2000, 5000];
 
+// Vrai dès qu'un envoi a réussi par le site alors que l'API était injoignable : on ne retente plus l'adresse directe.
+let useRelay = false;
+
+// L'API est-elle joignable directement ? Sinon, l'envoi raté n'a pas pu lui parvenir : le refaire ne crée pas de doublon.
+async function apiReachable(): Promise<boolean> {
+  try {
+    await fetch(`${API_BASE}/health`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // `retry` : à activer seulement pour un envoi sans risque de doublon. Les lectures (GET) sont toujours réessayées.
 export async function apiRequest<T = unknown>(
   path: string,
@@ -299,15 +314,24 @@ export async function apiRequest<T = unknown>(
 ): Promise<T> {
   const canRetry =
     typeof window !== "undefined" && (retry ?? (options.method || "GET").toUpperCase() === "GET");
+  const relayable = typeof window !== "undefined" && canRelay(options.method || "GET", path);
+  let viaRelay = relayable && useRelay;
   let response: Response;
   for (let attempt = 0; ; attempt++) {
     try {
-      response = await fetch(`${API_BASE}${path}`, {
+      response = await fetch(viaRelay ? `/api/relais${path}` : `${API_BASE}${path}`, {
         ...options,
         headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+        // Réseau qui bloque sans répondre : on n'attend pas plus de 15 s avant de passer par le site.
+        ...(relayable && canRetry && !viaRelay && !options.signal ? { signal: AbortSignal.timeout(15000) } : {}),
       });
+      if (viaRelay) useRelay = true;
       break;
     } catch {
+      if (relayable && !viaRelay && !options.signal?.aborted && (canRetry || !(await apiReachable()))) {
+        viaRelay = true;
+        continue;
+      }
       if (canRetry && !options.signal?.aborted && attempt < RETRY_DELAYS.length) {
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[attempt]));
         continue;
