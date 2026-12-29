@@ -42,6 +42,9 @@ if (!databaseUrl || !jwtSecret || !process.env.ADMIN_EMAIL || !process.env.ADMIN
 const pool = new Pool({
   connectionString: databaseUrl,
 });
+// Neon peut couper une connexion inactive (mise en veille, maintenance). Sans cet écouteur, l'erreur arrêterait
+// tout le serveur ; la connexion perdue est simplement remplacée à la requête suivante.
+pool.on('error', (error) => console.error('Connexion à la base perdue :', error.message));
 
 // La base (Neon) s'endort après 5 minutes sans requête et le temps où elle est éveillée est facturé.
 // La mise à jour du schéma n'est donc plus lancée au démarrage du serveur, mais avant la première requête

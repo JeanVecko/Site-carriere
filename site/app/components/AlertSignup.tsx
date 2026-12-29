@@ -34,7 +34,7 @@ export default function AlertSignup() {
     setStatus("sending");
     setMessage("");
     try {
-      await apiRequest("/alerts", { method: "POST", body: JSON.stringify(values) });
+      await apiRequest("/alerts", { method: "POST", body: JSON.stringify(values), retry: true });
       setStatus("sent");
       setMessage(`Presque fini : ouvrez l’e-mail envoyé à ${String(values.email)} et cliquez sur le lien pour activer votre alerte.`);
       form.reset();

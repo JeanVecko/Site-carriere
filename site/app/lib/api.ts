@@ -289,20 +289,33 @@ export function adminHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Connexion mobile instable ou serveur qui redémarre : nouvel essai après 2 s, puis après 5 s.
+const RETRY_DELAYS = [2000, 5000];
+
+// `retry` : à activer seulement pour un envoi sans risque de doublon. Les lectures (GET) sont toujours réessayées.
 export async function apiRequest<T = unknown>(
   path: string,
-  options: RequestInit = {}
+  { retry, ...options }: RequestInit & { retry?: boolean } = {}
 ): Promise<T> {
+  const canRetry =
+    typeof window !== "undefined" && (retry ?? (options.method || "GET").toUpperCase() === "GET");
   let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    });
-  } catch {
-    throw new Error(
-      "Impossible de joindre le serveur. Veuillez vérifier que l’API Carrières RDC est démarrée."
-    );
+  for (let attempt = 0; ; attempt++) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      break;
+    } catch {
+      if (canRetry && !options.signal?.aborted && attempt < RETRY_DELAYS.length) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[attempt]));
+        continue;
+      }
+      throw new Error(
+        "La connexion a échoué. Vérifiez votre connexion Internet, puis réessayez dans une minute."
+      );
+    }
   }
 
   const contentType = response.headers.get("content-type") || "";
