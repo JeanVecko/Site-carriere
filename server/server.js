@@ -719,6 +719,21 @@ function emailLayoutHtml(bodyHtml, footerHtml) {
 </table></td></tr></table></body></html>`;
 }
 
+// Version HTML simple d'un e-mail écrit en texte (Brevo demande une version HTML) : paragraphes et liens cliquables.
+function textEmailHtml(text) {
+  const paragraphs = String(text || '').split(/\n{2,}/).map((paragraph) => `<p>${escapeEmailHtml(paragraph)
+    .replace(/https?:\/\/[^\s<]+/g, (link) => `<a href="${link}" style="color:#0b5cd5;">${link}</a>`)
+    .replace(/\n/g, '<br>')}</p>`);
+  return emailLayoutHtml(paragraphs.join(''), 'Carrières RDC');
+}
+
+// Quota du jour de Resend atteint : l'e-mail de service (confirmation, mot de passe, message…) part par Brevo, puis Mailjet.
+async function sendWithBackupServices(message) {
+  const services = alertServices(await emailsSentToday());
+  const { delivered, refusal } = await sendWithAlertServices(services, { ...message, html: message.html || textEmailHtml(message.text) }, {});
+  if (!delivered) throw refusal || new Error('aucun service de secours disponible aujourd’hui');
+}
+
 async function sendTransactionalEmail(message) {
   const { smtp, resend } = emailConfiguration();
   const errors = [];
@@ -738,6 +753,14 @@ async function sendTransactionalEmail(message) {
     } catch (error) {
       errors.push(`Resend : ${error.message}`);
       quotaExceeded = Boolean(error.quotaExceeded);
+    }
+    // Les alertes emploi sont déjà passées par Brevo et Mailjet avant Resend : pas de second essai pour elles.
+    if (quotaExceeded && message.kind !== 'alerte') {
+      try {
+        return await sendWithBackupServices(message);
+      } catch (error) {
+        errors.push(`Secours : ${error.message}`);
+      }
     }
   }
   if (!smtp && !resend) {
@@ -3212,6 +3235,9 @@ app.post('/api/alerts', async (request, response) => {
     await sendAlertConfirmation({ email, category, city, contract_type: contractType, keywords, token });
   } catch (error) {
     console.error('Confirmation d’alerte non envoyée :', error.message);
+    // Rien n'est parti : un nouvel essai doit renvoyer l'e-mail tout de suite, sans attendre les 2 minutes.
+    await pool.query("UPDATE alert_subscriptions SET created_at = NOW() - INTERVAL '3 minutes' WHERE token = $1", [token])
+      .catch((failure) => console.error('Nouvel essai non débloqué :', failure.message));
     return response.status(502).json({ error: 'L’e-mail de confirmation n’a pas pu être envoyé. Réessayez dans quelques minutes.' });
   }
   response.json({ ok: true });
