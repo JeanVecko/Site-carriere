@@ -2,24 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw, TriangleAlert } from "lucide-react";
-import { apiRequest, formatDate } from "../lib/api";
-import { type CommissionStatus, type PartnerCompany, type PartnerOverview, PLAN_LABELS, usd } from "../lib/referrals";
+import { apiRequest } from "../lib/api";
+import { type PartnerOverview, type PartnerVolume, usd } from "../lib/referrals";
 import "../suivi-partenaire.css";
 
-const STATUS: Record<PartnerCompany["status"], string> = {
-  pending: "En vérification",
-  validated: "Validée, pas encore payée",
-  paid: "A payé",
-  excluded: "Non attribuée",
-};
-const COMMISSION: Record<CommissionStatus, string> = {
-  aucune: "Sans commission",
-  calculee: "À valider sur le relevé",
-  a_regler: "À verser",
-  reglee: "Versée",
-  annulee: "Annulée",
-  a_deduire: "À déduire",
-};
+const MONTHS = ["", "1er mois", "2e mois", "3e mois", "4e au 12e mois"];
+const volumeLabel = ({ kind, step }: PartnerVolume) => (kind === "abonnement" ? `Abonnement, ${MONTHS[step ?? 1]}` : "Première publication");
 
 // La clé est après le « # » : le navigateur ne l'envoie ni au site ni aux pages suivantes, seulement à l'API ci-dessous.
 async function fetchOverview(): Promise<PartnerOverview> {
@@ -28,7 +16,7 @@ async function fetchOverview(): Promise<PartnerOverview> {
   return apiRequest<PartnerOverview>("/partner/overview", { method: "POST", body: JSON.stringify({ key }), retry: true });
 }
 
-/** Suivi en lecture seule d'un partenaire : entreprises venues par son lien, paiements et commissions. */
+/** Suivi en lecture seule d'un partenaire : totaux des entreprises, des paiements et des commissions. */
 export default function PartnerDashboard() {
   const [data, setData] = useState<PartnerOverview | null>(null);
   const [error, setError] = useState("");
@@ -69,7 +57,7 @@ export default function PartnerDashboard() {
       <header className="psu-head">
         <div>
           <h1>{data ? `Suivi ${data.partner}` : "Suivi partenaire"}</h1>
-          <p>Entreprises inscrites par votre lien, paiements reçus par Carrières RDC et commissions.</p>
+          <p>Totaux depuis le début du partenariat. Aucun employeur n’est identifié.</p>
         </div>
         <button type="button" className="pub-btn pub-btn-outline" disabled={loading} onClick={reload}>
           <RefreshCw size={16} /> {loading ? "Chargement…" : "Actualiser"}
@@ -80,57 +68,43 @@ export default function PartnerDashboard() {
       {data && (
         <>
           <dl className="psu-totals">
-            <div><dt>Entreprises inscrites</dt><dd>{data.companies.length}</dd></div>
-            <div><dt>Arrivées par le lien</dt><dd>{data.clicks}</dd></div>
+            <div><dt>Visites par le lien</dt><dd>{data.clicks}</dd></div>
+            <div><dt>Entreprises inscrites</dt><dd>{data.received}</dd></div>
+            <div><dt>En vérification</dt><dd>{data.pending}</dd></div>
+            <div><dt>Entreprises attribuées</dt><dd>{data.attributed}</dd></div>
             <div><dt>Commission totale</dt><dd>{usd(data.commission)}</dd></div>
             <div><dt>Déjà versée</dt><dd>{usd(data.settled)}</dd></div>
             <div className="is-due"><dt>Reste à verser</dt><dd>{usd(data.due)}</dd></div>
           </dl>
-          <h2>Entreprises</h2>
-          {!data.companies.length && <p className="psu-muted">Aucune entreprise inscrite pour le moment.</p>}
-          <ul className="psu-list">
-            {data.companies.map((company, index) => <Company key={`${company.registered_at}-${index}`} company={company} />)}
-          </ul>
+          <h2>Paiements par formule</h2>
+          <div className="psu-card">
+            {data.volumes.length ? (
+              <table>
+                <thead>
+                  <tr><th scope="col">Formule</th><th scope="col">Paiements</th><th scope="col">Base</th><th scope="col">Taux</th><th scope="col">Commission</th></tr>
+                </thead>
+                <tbody>
+                  {data.volumes.map((row) => (
+                    <tr key={`${row.kind}-${row.step}-${row.rate}`}>
+                      <td>{volumeLabel(row)}</td>
+                      <td>{row.payments}</td>
+                      <td>{usd(row.base)}</td>
+                      <td>{`${row.rate}\u00a0%`}</td>
+                      <td><strong>{usd(row.commission)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="psu-muted">Aucun paiement commissionné pour le moment.</p>
+            )}
+          </div>
           <p className="psu-muted">
-            La commission est calculée sur le montant encaissé, hors taxes et frais de paiement. Une entreprise « Non
-            attribuée » ne donne pas de commission : demande refusée ou employeur déjà connu de Carrières RDC.
+            Base : montant encaissé, hors taxes et frais de paiement. Une entreprise est attribuée après vérification par
+            Carrières RDC.
           </p>
         </>
       )}
     </main>
-  );
-}
-
-function Company({ company }: { company: PartnerCompany }) {
-  return (
-    <li>
-      <div className="psu-company">
-        <div>
-          <h3>{company.name}</h3>
-          <p>{PLAN_LABELS[company.plan]} · inscrite le {formatDate(company.registered_at)}</p>
-        </div>
-        <div className="psu-side">
-          <span className={`psu-pill is-${company.status}`}>{STATUS[company.status]}</span>
-          {company.payments.length > 0 && <strong>{usd(company.commission)}</strong>}
-        </div>
-      </div>
-      {company.payments.length > 0 && (
-        <table>
-          <thead>
-            <tr><th scope="col">Paiement</th><th scope="col">Base</th><th scope="col">Taux</th><th scope="col">Commission</th></tr>
-          </thead>
-          <tbody>
-            {company.payments.map((payment, index) => (
-              <tr key={index}>
-                <td>{payment.kind === "abonnement" ? `Abonnement, mois ${payment.month_index}` : "Publication"}<small>{formatDate(payment.paid_on)}</small></td>
-                <td>{usd(payment.base)}</td>
-                <td>{`${payment.rate}\u00a0%`}</td>
-                <td><strong>{usd(payment.commission)}</strong><small>{COMMISSION[payment.status]}</small></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </li>
   );
 }

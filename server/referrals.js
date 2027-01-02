@@ -350,64 +350,43 @@ export function registerReferralRoutes(app, { pool, requireAdmin, isFreshHit, se
     if (!source) return response.status(404).json({ error: 'Partenaire inconnu.' });
     const key = randomBytes(32).toString('base64url');
     const now = new Date().toISOString();
-    // names_since : les entreprises inscrites avant l'ouverture de cette page n'ont pas été prévenues, leur nom reste masqué.
-    const { names_since: since = now } = await readAccess(source);
-    await saveAccess(source, { hash: digest(key), created_at: now, names_since: since });
+    await saveAccess(source, { hash: digest(key), created_at: now });
     response.set('Cache-Control', 'no-store');
     response.status(201).json({ active: true, created_at: now, url: `${siteUrl}/suivi-partenaire#${key}` });
   });
   app.delete('/api/admin/referrals/access/:source', requireAdmin, async (request, response) => {
     const source = partnerParam(request.params.source);
     if (!source) return response.status(404).json({ error: 'Partenaire inconnu.' });
-    const { names_since: since } = await readAccess(source);
-    await saveAccess(source, since ? { names_since: since } : {});
+    await saveAccess(source, {});
     response.json({ active: false, created_at: null });
   });
 
-  // Ce que voit le partenaire : nom de l'entreprise, formule, paiements commissionnés et commission.
-  // Jamais : contact, e-mail, téléphone, poste, motif de décision ni référence de paiement.
+  // Ce que voit le partenaire : des totaux par formule et par taux. Rien qui permette d'identifier un employeur.
   app.post('/api/partner/overview', async (request, response) => {
     response.set('Cache-Control', 'no-store');
     const key = request.body?.key;
     const row = typeof key === 'string' && /^[\w-]{43}$/.test(key)
-      ? (await pool.query("SELECT key, value FROM site_settings WHERE key = ANY($1::text[]) AND value->>'hash' = $2", [Object.keys(REFERRAL_PARTNERS).map(accessKey), digest(key)])).rows[0]
+      ? (await pool.query("SELECT key FROM site_settings WHERE key = ANY($1::text[]) AND value->>'hash' = $2", [Object.keys(REFERRAL_PARTNERS).map(accessKey), digest(key)])).rows[0]
       : null;
     if (!row) return response.status(404).json({ error: 'Ce lien n’est plus valable. Demandez un nouveau lien à Carrières RDC.' });
     const source = Object.keys(REFERRAL_PARTNERS).find((name) => accessKey(name) === row.key);
-    const [clicks, requests, payments] = await Promise.all([
+    const [clicks, companies, volumes, totals] = await Promise.all([
       pool.query('SELECT COALESCE(SUM(clicks), 0)::int AS n FROM referral_clicks WHERE source = $1', [source]),
-      // Une ligne par entreprise : la demande attribuée d'abord, puis celle à vérifier, puis la plus récente.
+      // Une entreprise compte une seule fois, même avec plusieurs demandes.
       pool.query(
-        `SELECT DISTINCT ON (company_key) id, company, plan, status, attributed, created_at, created_at >= $2::timestamptz AS named
-         FROM recruiter_requests WHERE source = $1
-         ORDER BY company_key, attributed DESC, (status = 'pending') DESC, created_at DESC`, [source, row.value.names_since]),
+        `SELECT COUNT(*)::int AS received, COUNT(*) FILTER (WHERE attributed)::int AS attributed, COUNT(*) FILTER (WHERE pending AND NOT attributed)::int AS pending
+         FROM (SELECT bool_or(attributed) AS attributed, bool_or(status = 'pending') AS pending FROM recruiter_requests WHERE source = $1 GROUP BY company_key) c`, [source]),
       pool.query(
-        `SELECT p.request_id, p.kind, p.month_index, p.amount, p.taxes, p.fees, p.refunded, p.rate, p.commission, p.settled, p.approved_at,
-                to_char(p.paid_on, 'YYYY-MM-DD') AS paid_on
+        `SELECT p.kind, CASE WHEN p.kind = 'abonnement' THEN LEAST(p.month_index, 4) END AS step, p.rate, COUNT(*)::int AS payments,
+                SUM(GREATEST(0, p.amount - p.taxes - p.fees - p.refunded))::int AS base, SUM(p.commission)::int AS commission
          FROM recruiter_payments p JOIN recruiter_requests r ON r.id = p.request_id
-         WHERE r.source = $1 AND r.attributed AND p.rate > 0 ORDER BY p.paid_on, p.id`, [source]),
+         WHERE r.source = $1 AND r.attributed AND p.rate > 0 AND p.refunded < p.amount
+         GROUP BY 1, 2, 3 ORDER BY p.kind DESC, step`, [source]),
+      pool.query(
+        `SELECT COALESCE(SUM(p.commission), 0)::int AS commission, COALESCE(SUM(p.settled), 0)::int AS settled, COALESCE(SUM(p.commission - p.settled), 0)::int AS due
+         FROM recruiter_payments p JOIN recruiter_requests r ON r.id = p.request_id WHERE r.source = $1`, [source]),
     ]);
-    const sum = (field) => payments.rows.reduce((total, payment) => total + payment[field], 0);
-    const companies = requests.rows.sort((a, b) => b.created_at - a.created_at).map((item) => {
-      const own = payments.rows.filter((payment) => String(payment.request_id) === String(item.id));
-      const paid = own.some((payment) => payment.refunded < payment.amount);
-      return {
-        name: item.named ? item.company : 'Entreprise inscrite avant l’ouverture de ce suivi',
-        plan: item.plan,
-        registered_at: item.created_at,
-        status: item.attributed ? (paid ? 'paid' : 'validated') : item.status === 'pending' ? 'pending' : 'excluded',
-        commission: own.reduce((total, payment) => total + payment.commission, 0),
-        payments: own.map((payment) => ({
-          kind: payment.kind, month_index: payment.month_index, paid_on: payment.paid_on,
-          base: Math.max(0, payment.amount - payment.taxes - payment.fees - payment.refunded),
-          rate: payment.rate, commission: payment.commission, status: commissionStatus(payment),
-        })),
-      };
-    });
-    response.json({
-      partner: REFERRAL_PARTNERS[source], clicks: clicks.rows[0].n, companies,
-      commission: sum('commission'), settled: sum('settled'), due: sum('commission') - sum('settled'),
-    });
+    response.json({ partner: REFERRAL_PARTNERS[source], clicks: clicks.rows[0].n, ...companies.rows[0], volumes: volumes.rows, ...totals.rows[0] });
   });
 
   function period(query) {

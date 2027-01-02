@@ -55,16 +55,19 @@ export type ReferralStatement = {
   settled: number;
 };
 
-// Page privée du partenaire (/suivi-partenaire) : aucune coordonnée, aucune référence de paiement.
-export type PartnerCompany = {
-  name: string;
-  plan: RecruiterPlan;
-  registered_at: string;
-  status: "pending" | "validated" | "paid" | "excluded";
+// Page privée du partenaire (/suivi-partenaire) : des totaux seulement, rien qui identifie un employeur.
+export type PartnerVolume = { kind: RecruiterPlan; step: number | null; rate: number; payments: number; base: number; commission: number };
+export type PartnerOverview = {
+  partner: string;
+  clicks: number;
+  received: number;
+  attributed: number;
+  pending: number;
+  volumes: PartnerVolume[];
   commission: number;
-  payments: { kind: RecruiterPlan; month_index: number | null; paid_on: string; base: number; rate: number; commission: number; status: CommissionStatus }[];
+  settled: number;
+  due: number;
 };
-export type PartnerOverview = { partner: string; clicks: number; companies: PartnerCompany[]; commission: number; settled: number; due: number };
 export type PartnerAccess = { active: boolean; created_at: string | null; url?: string };
 
 export const MIN_SETTLEMENT = 2000; // solde inférieur à 20 USD : reporté au relevé suivant

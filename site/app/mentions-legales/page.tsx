@@ -71,10 +71,8 @@ export default function LegalPage() {
         <p>
           Demande d’inscription d’un recruteur : le nom de l’entreprise, les coordonnées de la personne de contact et le
           poste à publier servent à vérifier la demande, à vous répondre et à établir la facture. Si vous êtes arrivé par
-          le lien d’un partenaire (par exemple Nations Hub), nous enregistrons aussi cette provenance. Pour
-          vérifier sa commission, ce partenaire voit le nom de votre entreprise, sa date d’inscription, la formule choisie,
-          l’état de la demande et les paiements qui lui donnent une commission. Il ne voit ni votre nom, ni votre e-mail, ni
-          votre téléphone, ni le poste à publier.
+          le lien d’un partenaire (par exemple Nations Hub), nous enregistrons aussi cette provenance. Le partenaire
+          reçoit seulement des totaux : ni votre nom, ni celui de votre entreprise, ni vos coordonnées.
         </p>
         <p>
           Espace recruteur : nous conservons le nom de l’organisation et les coordonnées de la personne de contact

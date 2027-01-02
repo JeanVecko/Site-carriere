@@ -334,8 +334,8 @@ function PartnerPage({ setToast }: { setToast: Toast }) {
         <div>
           <h2>Page de suivi de Nations Hub</h2>
           <p className="adm-muted">
-            Nations Hub y voit le nom des entreprises venues par son lien, leur formule, les paiements commissionnés et sa
-            commission. Il ne voit aucune coordonnée et ne peut rien modifier.
+            Nations Hub y voit seulement des totaux : entreprises attribuées, paiements par formule et commissions. Il ne
+            voit aucun nom d’entreprise et ne peut rien modifier.
           </p>
         </div>
       </header>

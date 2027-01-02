@@ -111,11 +111,7 @@ export default function RecruiterRequestForm() {
       </label>
       <label className="rreq-consent rreq-wide">
         <input type="checkbox" name="consent" required />
-        <span>
-          J’accepte que Carrières RDC utilise ces informations pour traiter ma demande et me contacter. Si je viens par le
-          lien d’un partenaire, il verra le nom de mon entreprise, la formule choisie et les paiements qui lui donnent une
-          commission, jamais mes coordonnées.
-        </span>
+        <span>J’accepte que Carrières RDC utilise ces informations pour traiter ma demande et me contacter.</span>
       </label>
       <div className="pub-alert-actions">
         <button className="pub-btn pub-btn-gold" type="submit" disabled={status === "sending"}>
