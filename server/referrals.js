@@ -1,6 +1,6 @@
 // Recruteurs amenés par un partenaire (ex. Nations Hub) : demande d'inscription, paiements saisis par l'administrateur
 // et commission due au partenaire. Aucun paiement n'est fait par le site : l'administrateur saisit ce qui a été reçu.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 // Partenaires autorisés : valeur de ?utm_source=… dans le lien de suivi.
 export const REFERRAL_PARTNERS = { nationshub: 'Nations Hub' };
@@ -329,6 +329,87 @@ export function registerReferralRoutes(app, { pool, requireAdmin, isFreshHit, se
     ]);
     return { source, partner: REFERRAL_PARTNERS[source], from, to, clicks: clicks.rows[0].n, ...requests.rows[0], ...payments.rows[0], ...balance.rows[0] };
   }
+  // Page privée du partenaire : lecture seule, ouverte par un lien secret créé par l'administrateur.
+  // Seule l'empreinte du lien est gardée (site_settings) ; en créer un nouveau désactive l'ancien.
+  const accessKey = (source) => `partner_access_${source}`;
+  const digest = (value) => createHash('sha256').update(String(value)).digest('hex');
+  const partnerParam = (value) => (Object.hasOwn(REFERRAL_PARTNERS, String(value || '')) ? String(value) : null);
+  const readAccess = async (source) => (await pool.query('SELECT value FROM site_settings WHERE key = $1', [accessKey(source)])).rows[0]?.value || {};
+  const saveAccess = (source, value) => pool.query(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, NOW())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`, [accessKey(source), JSON.stringify(value)]);
+
+  app.get('/api/admin/referrals/access/:source', requireAdmin, async (request, response) => {
+    const source = partnerParam(request.params.source);
+    if (!source) return response.status(404).json({ error: 'Partenaire inconnu.' });
+    const access = await readAccess(source);
+    response.json({ active: Boolean(access.hash), created_at: access.hash ? access.created_at : null });
+  });
+  app.post('/api/admin/referrals/access/:source', requireAdmin, async (request, response) => {
+    const source = partnerParam(request.params.source);
+    if (!source) return response.status(404).json({ error: 'Partenaire inconnu.' });
+    const key = randomBytes(32).toString('base64url');
+    const now = new Date().toISOString();
+    // names_since : les entreprises inscrites avant l'ouverture de cette page n'ont pas été prévenues, leur nom reste masqué.
+    const { names_since: since = now } = await readAccess(source);
+    await saveAccess(source, { hash: digest(key), created_at: now, names_since: since });
+    response.set('Cache-Control', 'no-store');
+    response.status(201).json({ active: true, created_at: now, url: `${siteUrl}/suivi-partenaire#${key}` });
+  });
+  app.delete('/api/admin/referrals/access/:source', requireAdmin, async (request, response) => {
+    const source = partnerParam(request.params.source);
+    if (!source) return response.status(404).json({ error: 'Partenaire inconnu.' });
+    const { names_since: since } = await readAccess(source);
+    await saveAccess(source, since ? { names_since: since } : {});
+    response.json({ active: false, created_at: null });
+  });
+
+  // Ce que voit le partenaire : nom de l'entreprise, formule, paiements commissionnés et commission.
+  // Jamais : contact, e-mail, téléphone, poste, motif de décision ni référence de paiement.
+  app.post('/api/partner/overview', async (request, response) => {
+    response.set('Cache-Control', 'no-store');
+    const key = request.body?.key;
+    const row = typeof key === 'string' && /^[\w-]{43}$/.test(key)
+      ? (await pool.query("SELECT key, value FROM site_settings WHERE key = ANY($1::text[]) AND value->>'hash' = $2", [Object.keys(REFERRAL_PARTNERS).map(accessKey), digest(key)])).rows[0]
+      : null;
+    if (!row) return response.status(404).json({ error: 'Ce lien n’est plus valable. Demandez un nouveau lien à Carrières RDC.' });
+    const source = Object.keys(REFERRAL_PARTNERS).find((name) => accessKey(name) === row.key);
+    const [clicks, requests, payments] = await Promise.all([
+      pool.query('SELECT COALESCE(SUM(clicks), 0)::int AS n FROM referral_clicks WHERE source = $1', [source]),
+      // Une ligne par entreprise : la demande attribuée d'abord, puis celle à vérifier, puis la plus récente.
+      pool.query(
+        `SELECT DISTINCT ON (company_key) id, company, plan, status, attributed, created_at, created_at >= $2::timestamptz AS named
+         FROM recruiter_requests WHERE source = $1
+         ORDER BY company_key, attributed DESC, (status = 'pending') DESC, created_at DESC`, [source, row.value.names_since]),
+      pool.query(
+        `SELECT p.request_id, p.kind, p.month_index, p.amount, p.taxes, p.fees, p.refunded, p.rate, p.commission, p.settled, p.approved_at,
+                to_char(p.paid_on, 'YYYY-MM-DD') AS paid_on
+         FROM recruiter_payments p JOIN recruiter_requests r ON r.id = p.request_id
+         WHERE r.source = $1 AND r.attributed AND p.rate > 0 ORDER BY p.paid_on, p.id`, [source]),
+    ]);
+    const sum = (field) => payments.rows.reduce((total, payment) => total + payment[field], 0);
+    const companies = requests.rows.sort((a, b) => b.created_at - a.created_at).map((item) => {
+      const own = payments.rows.filter((payment) => String(payment.request_id) === String(item.id));
+      const paid = own.some((payment) => payment.refunded < payment.amount);
+      return {
+        name: item.named ? item.company : 'Entreprise inscrite avant l’ouverture de ce suivi',
+        plan: item.plan,
+        registered_at: item.created_at,
+        status: item.attributed ? (paid ? 'paid' : 'validated') : item.status === 'pending' ? 'pending' : 'excluded',
+        commission: own.reduce((total, payment) => total + payment.commission, 0),
+        payments: own.map((payment) => ({
+          kind: payment.kind, month_index: payment.month_index, paid_on: payment.paid_on,
+          base: Math.max(0, payment.amount - payment.taxes - payment.fees - payment.refunded),
+          rate: payment.rate, commission: payment.commission, status: commissionStatus(payment),
+        })),
+      };
+    });
+    response.json({
+      partner: REFERRAL_PARTNERS[source], clicks: clicks.rows[0].n, companies,
+      commission: sum('commission'), settled: sum('settled'), due: sum('commission') - sum('settled'),
+    });
+  });
+
   function period(query) {
     const source = Object.hasOwn(REFERRAL_PARTNERS, String(query?.source || '')) ? query.source : Object.keys(REFERRAL_PARTNERS)[0];
     const to = isDay(query?.to) && query.to <= today() ? query.to : today();

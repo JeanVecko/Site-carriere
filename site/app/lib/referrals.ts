@@ -55,6 +55,18 @@ export type ReferralStatement = {
   settled: number;
 };
 
+// Page privée du partenaire (/suivi-partenaire) : aucune coordonnée, aucune référence de paiement.
+export type PartnerCompany = {
+  name: string;
+  plan: RecruiterPlan;
+  registered_at: string;
+  status: "pending" | "validated" | "paid" | "excluded";
+  commission: number;
+  payments: { kind: RecruiterPlan; month_index: number | null; paid_on: string; base: number; rate: number; commission: number; status: CommissionStatus }[];
+};
+export type PartnerOverview = { partner: string; clicks: number; companies: PartnerCompany[]; commission: number; settled: number; due: number };
+export type PartnerAccess = { active: boolean; created_at: string | null; url?: string };
+
 export const MIN_SETTLEMENT = 2000; // solde inférieur à 20 USD : reporté au relevé suivant
 export const PLAN_LABELS: Record<RecruiterPlan, string> = { publication: "Une publication", abonnement: "Abonnement mensuel" };
 export const COMMISSION_LABELS: Record<CommissionStatus, string> = {

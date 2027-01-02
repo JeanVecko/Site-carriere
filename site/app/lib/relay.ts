@@ -5,6 +5,7 @@ const RELAYED: [method: string, path: RegExp][] = [
   ["POST", /^\/alerts(\/(confirm|unsubscribe))?$/],
   ["POST", /^\/messages$/],
   ["POST", /^\/recruiter-requests$/],
+  ["POST", /^\/partner\/overview$/],
   ["POST", /^\/announcements\/\d+\/(flag|applications)$/],
   ["GET", /^\/surveys\/[a-z0-9-]+$/],
   ["POST", /^\/surveys\/[a-z0-9-]+$/],

@@ -1,0 +1,35 @@
+/* Page privée /suivi-partenaire : entreprises amenées par un partenaire et commissions. */
+.psu { color: var(--pub-text); min-height: 60vh; padding-bottom: 56px; padding-top: 36px; }
+.psu-head { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+.psu h1 { font-size: 28px; margin: 0; }
+.psu h2 { font-size: 20px; margin: 32px 0 14px; }
+.psu-head p, .psu-muted { color: var(--pub-muted); line-height: 1.55; margin: 6px 0 0; max-width: 70ch; }
+.psu-totals { display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 26px 0 0; }
+.psu-totals div, .psu-list > li { background: #fff; border: 1px solid var(--pub-border); border-radius: 12px; padding: 16px; }
+.psu-totals dt { color: var(--pub-muted); font-size: 13px; }
+.psu-totals dd { font-size: 22px; font-weight: 700; margin: 4px 0 0; }
+.psu-totals .is-due { border-color: #d9a514; }
+.psu-list { display: grid; gap: 12px; list-style: none; margin: 0 0 18px; padding: 0; }
+.psu-company { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; }
+.psu-company h3 { font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.psu-company p { color: var(--pub-muted); font-size: 14px; margin: 4px 0 0; }
+.psu-side { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; }
+.psu-side strong { font-size: 17px; }
+.psu-pill { background: #eef2f7; border-radius: 999px; color: #4c5a70; font-size: 12px; font-weight: 700; padding: 4px 12px; }
+.psu-pill.is-pending { background: #fdf3d8; color: #7a5800; }
+.psu-pill.is-validated { background: #e6eefb; color: #123f82; }
+.psu-pill.is-paid { background: #e3f6ea; color: #17643a; }
+.psu table { border-collapse: collapse; font-size: 14px; margin-top: 14px; width: 100%; }
+.psu th, .psu td { border-top: 1px solid var(--pub-border); padding: 9px 8px; text-align: right; vertical-align: top; }
+.psu th { color: var(--pub-muted); font-size: 12px; font-weight: 600; }
+.psu :is(th, td):first-child { padding-left: 0; text-align: left; }
+.psu :is(th, td):last-child { padding-right: 0; }
+.psu td small { color: var(--pub-muted); display: block; font-size: 12px; }
+html[data-theme="dark"] .psu :is(.psu-totals div, .psu-list > li) { background: #14233f; border-color: #2c3f62; }
+html[data-theme="dark"] .psu .psu-totals .is-due { border-color: #d9a514; }
+html[data-theme="dark"] .psu :is(th, td) { border-color: #2c3f62; }
+html[data-theme="dark"] .psu-pill { background: #22304d; color: #c4d0e4; }
+html[data-theme="dark"] .psu-pill.is-pending { background: #3d3212; color: #f5cf6a; }
+html[data-theme="dark"] .psu-pill.is-validated { background: #1b3663; color: #a9c8ff; }
+html[data-theme="dark"] .psu-pill.is-paid { background: #143a28; color: #86dfae; }
+@media (max-width: 860px) { .psu-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .psu-totals .is-due { grid-column: 1 / -1; } }

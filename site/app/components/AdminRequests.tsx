@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, CircleCheck, Copy, FileText, Mail, Send, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDownLeft, CircleCheck, Copy, FileText, Link2, Mail, Send, Trash2, TriangleAlert } from "lucide-react";
 import { adminHeaders, apiRequest, formatDate } from "../lib/api";
 import { todayKinshasa } from "../lib/partners";
 import {
   COMMISSION_LABELS,
   MIN_SETTLEMENT,
   PLAN_LABELS,
+  type PartnerAccess,
   type RecruiterPayment,
   type RecruiterPlan,
   type RecruiterRequest,
@@ -52,7 +53,10 @@ export default function AdminRequests({ setToast, onCount }: { setToast: Toast; 
         <button type="button" role="tab" aria-selected={tab === "statement"} onClick={() => setTab("statement")}>Commissions du partenaire</button>
       </div>
       {tab === "statement" ? (
-        <Statement setToast={setToast} />
+        <>
+          <Statement setToast={setToast} />
+          <PartnerPage setToast={setToast} />
+        </>
       ) : (
         <>
           {error && <p className="adm-alert adm-alert-error" role="alert"><TriangleAlert size={16} /> {error}</p>}
@@ -275,6 +279,74 @@ function PaymentForm({ item, busy, onCancel, onSubmit }: { item: RecruiterReques
         <button type="submit" className="adm-btn adm-btn-primary" disabled={busy}>Enregistrer comme payé</button>
       </div>
     </form>
+  );
+}
+
+// Lien secret de la page de suivi du partenaire (lecture seule). Il n'est affiché qu'à sa création.
+function PartnerPage({ setToast }: { setToast: Toast }) {
+  const [access, setAccess] = useState<PartnerAccess | null>(null);
+  const [busy, setBusy] = useState(false);
+  const path = "/admin/referrals/access/nationshub";
+
+  useEffect(() => {
+    let active = true;
+    call<PartnerAccess>(path)
+      .then((result) => active && setAccess(result))
+      .catch((loadError) => active && setToast({ type: "error", text: errorText(loadError) }));
+    return () => {
+      active = false;
+    };
+  }, [setToast]);
+
+  async function create() {
+    if (access?.active) {
+      const ok = await confirmDialog({ tone: "warning", title: "Créer un nouveau lien ?", message: "L’ancien lien de Nations Hub ne marchera plus. Vous devrez lui envoyer le nouveau.", confirmLabel: "Créer" });
+      if (!ok) return;
+    }
+    setBusy(true);
+    try {
+      const created = await call<PartnerAccess>(path, "POST");
+      setAccess(created);
+      await copyDialog({ title: "Lien privé de Nations Hub", message: "Copiez-le maintenant : il ne sera plus affiché. Envoyez-le seulement à Nations Hub, car toute personne qui l’a peut voir cette page.", text: created.url || "" });
+    } catch (createError) {
+      setToast({ type: "error", text: errorText(createError) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function disable() {
+    const ok = await confirmDialog({ tone: "danger", title: "Désactiver le lien ?", message: "Nations Hub ne pourra plus ouvrir sa page de suivi.", confirmLabel: "Désactiver" });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      setAccess(await call<PartnerAccess>(path, "DELETE"));
+      setToast({ type: "success", text: "Lien désactivé." });
+    } catch (disableError) {
+      setToast({ type: "error", text: errorText(disableError) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="adm-card">
+      <header className="adm-card-header">
+        <div>
+          <h2>Page de suivi de Nations Hub</h2>
+          <p className="adm-muted">
+            Nations Hub y voit le nom des entreprises venues par son lien, leur formule, les paiements commissionnés et sa
+            commission. Il ne voit aucune coordonnée et ne peut rien modifier.
+          </p>
+        </div>
+      </header>
+      {access && <p className="adm-muted">{access.active ? `Lien actif, créé le ${formatDate(access.created_at || "")}.` : "Aucun lien actif."}</p>}
+      <div className="areq-actions">
+        <button type="button" className="adm-btn adm-btn-primary" disabled={busy || !access} onClick={() => void create()}>
+          <Link2 size={16} /> {access?.active ? "Créer un nouveau lien" : "Créer le lien privé"}
+        </button>
+        {access?.active && <button type="button" className="adm-btn adm-btn-danger-ghost" disabled={busy} onClick={() => void disable()}>Désactiver</button>}
+      </div>
+    </section>
   );
 }
 
