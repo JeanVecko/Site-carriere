@@ -69,6 +69,12 @@ export default function LegalPage() {
           est supprimée de notre site après 180 jours.
         </p>
         <p>
+          Demande d’inscription d’un recruteur : le nom de l’entreprise, les coordonnées de la personne de contact et le
+          poste à publier servent à vérifier la demande, à vous répondre et à établir la facture. Si vous êtes arrivé par
+          le lien d’un partenaire (par exemple Nations Hub), nous enregistrons aussi cette provenance. Le partenaire
+          reçoit seulement des totaux : ni votre nom, ni celui de votre entreprise, ni vos coordonnées.
+        </p>
+        <p>
           Espace recruteur : nous conservons le nom de l’organisation et les coordonnées de la personne de contact
           pour gérer ses offres.
         </p>
@@ -86,6 +92,13 @@ export default function LegalPage() {
         <p>
           La fréquentation du site est mesurée de façon anonyme et sans cookies (nombre de visites et de
           consultations des offres, clics sur « Postuler » et site d’où vient la visite).
+        </p>
+        <p>
+          Quand vous ouvrez la page Recruteurs par le lien d’un partenaire, votre navigateur garde le nom de ce
+          partenaire et la date du premier clic. Cette information sert à calculer sa commission. Elle ne nous est
+          envoyée avec vos coordonnées que si vous remplissez le formulaire, et n’est plus utilisée après 30 jours. Nous
+          comptons aussi, de façon anonyme, le nombre d’arrivées par ce lien. Vous pouvez l’effacer à tout
+          moment dans votre navigateur, en supprimant les données de notre site.
         </p>
 
         <h2>Contact</h2>

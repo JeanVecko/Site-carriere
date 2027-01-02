@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer';
 import { neonConfig, Pool } from '@neondatabase/serverless';
 import ws from 'ws';
 import { registerActivityRoutes } from './activity.js';
+import { migrateReferrals, registerReferralRoutes } from './referrals.js';
 import { EDUCATION_LEVELS, cleanCriteria, extractPdfText, scoreApplication, suggestCriteria } from './matching.js';
 
 neonConfig.webSocketConstructor = ws;
@@ -467,6 +468,7 @@ async function migrateDatabase() {
   )`);
   await rawQuery('CREATE INDEX IF NOT EXISTS application_messages_app_idx ON application_messages (application_id, created_at DESC)');
   await rawQuery('CREATE INDEX IF NOT EXISTS application_messages_org_idx ON application_messages (organization_id, created_at DESC)');
+  await migrateReferrals(rawQuery);
   // Les publications de démonstration ne sont plus insérées automatiquement : une base vide reste vide
   // (sinon elles réapparaîtraient à chaque redémarrage de l'API après leur suppression).
 }
@@ -4323,6 +4325,10 @@ app.put('/api/admin/settings/public-stats', requireAdmin, safe(async (request, r
 }));
 
 registerActivityRoutes(app, { pool, requireAdmin, requireRecruiter, flushCounters });
+registerReferralRoutes(app, {
+  pool, requireAdmin, isFreshHit, sendEmail: sendTransactionalEmail, siteUrl: frontendUrl,
+  adminEmail: () => process.env.CONTACT_ALERT_EMAIL || process.env.ADMIN_EMAIL,
+});
 
 app.get('/api/admin/social/stats', requireAdmin, safe(async (request, response) => {
   await flushCounters().catch(() => {});

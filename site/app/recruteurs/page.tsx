@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   CalendarCheck,
   CircleCheck,
+  ClipboardPen,
   Clock,
   FileText,
   Handshake,
@@ -21,6 +22,7 @@ import { SOCIAL_NETWORKS } from "../components/SocialLinks";
 import { CONTACT_EMAIL, CONTACT_PHONE } from "../lib/api";
 import { fetchPublicStats } from "../lib/server";
 import PublicStats from "../components/PublicStats";
+import RecruiterRequestForm from "../components/RecruiterRequestForm";
 
 export const metadata: Metadata = {
   title: "Recruteurs et partenaires — Carrières RDC",
@@ -84,6 +86,9 @@ export default async function RecruitersPage() {
               <a className="pub-btn pub-btn-light" href={MAIL_HREF}>
                 <Mail size={16} /> Envoyer par e-mail
               </a>
+              <a className="pub-btn pub-btn-light" href="#inscription">
+                <ClipboardPen size={16} /> Remplir le formulaire
+              </a>
             </div>
             <p className="rec-hero-link">
               Déjà partenaire ? <Link href="/espace-recruteur">Accédez à votre espace recruteur</Link> pour suivre les résultats de vos offres.
@@ -124,6 +129,15 @@ export default async function RecruitersPage() {
                 </li>
               ))}
             </ol>
+          </section>
+
+          <section className="pub-alert-card" id="inscription" aria-labelledby="request-title">
+            <h2 className="pub-about-title" id="request-title">Inscrire mon entreprise</h2>
+            <p className="rreq-intro">
+              Présentez-nous votre besoin en quelques lignes. Nous vérifions votre demande, puis nous vous envoyons les
+              conditions et la facture avant toute publication.
+            </p>
+            <RecruiterRequestForm />
           </section>
 
           <section className="pub-about-offer" aria-labelledby="price-title">

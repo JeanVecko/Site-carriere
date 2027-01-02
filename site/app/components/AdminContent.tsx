@@ -32,6 +32,7 @@ import {
   MailCheck,
   Star,
   ClipboardCheck,
+  ClipboardPen,
   PartyPopper,
   BookOpenText,
   Handshake,
@@ -65,6 +66,7 @@ import AdminShareKit from "./AdminShareKit";
 import AdminGreetings from "./AdminGreetings";
 import AdminArticles from "./AdminArticles";
 import AdminPartners from "./AdminPartners";
+import AdminRequests from "./AdminRequests";
 import AdminSocial, { PosterPreset, SocialToday } from "./AdminSocial";
 import { AdminThemeButton } from "./ThemeToggle";
 import { filesToMedia } from "../lib/media";
@@ -74,7 +76,7 @@ import DescriptionEditor from "./DescriptionEditor";
 const TOKEN_KEY = "carrieres-admin-token";
 const AUTH_EVENT = "carrieres-admin-auth";
 
-type Section = "dashboard" | "submissions" | "publish" | "offers" | "tenders" | "expired" | "recruiters" | "partners" | "articles" | "greetings" | "social" | "survey" | "messages";
+type Section = "dashboard" | "submissions" | "publish" | "offers" | "tenders" | "expired" | "recruiters" | "requests" | "partners" | "articles" | "greetings" | "social" | "survey" | "messages";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
@@ -84,6 +86,7 @@ const SECTIONS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard
   { id: "tenders", label: "Appels d’offres", icon: FileText },
   { id: "expired", label: "Offres expirées", icon: Archive },
   { id: "recruiters", label: "Recruteurs", icon: Building2 },
+  { id: "requests", label: "Demandes", icon: ClipboardPen },
   { id: "partners", label: "Partenaires", icon: Handshake },
   { id: "articles", label: "Conseils", icon: BookOpenText },
   { id: "greetings", label: "Souhaits", icon: PartyPopper },
@@ -103,6 +106,7 @@ const SECTION_HASHES: Record<Section, string> = {
   tenders: "appels-offres",
   expired: "expirees",
   recruiters: "recruteurs",
+  requests: "demandes",
   partners: "partenaires",
   articles: "conseils",
   greetings: "souhaits",
@@ -414,6 +418,18 @@ function Dashboard() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // Demandes de recruteurs à valider (badge du menu) ; tenu à jour par la rubrique « Demandes » quand elle est ouverte.
+  const [pendingRequests, setPendingRequests] = useState(0);
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ status: string }[]>("/admin/recruiter-requests", { headers: adminHeaders() })
+      .then((rows) => active && setPendingRequests(rows.filter((item) => item.status === "pending").length))
+      .catch(() => {}); // sans conséquence : seul le badge manque
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stats = useMemo(() => {
     // Même règle que les listes « Offres publiées », « Appels d’offres » et « Offres expirées » : les compteurs correspondent toujours.
     const open = announcements.filter((item) => offerStatus(item) === "open");
@@ -594,6 +610,9 @@ function Dashboard() {
               {id === "submissions" && pendingSubmissions > 0 && (
                 <em className="adm-badge" title="Offres à valider">{pendingSubmissions}</em>
               )}
+              {id === "requests" && pendingRequests > 0 && (
+                <em className="adm-badge" title="Demandes à valider">{pendingRequests}</em>
+              )}
               {id === "messages" && stats.unread > 0 && (
                 <em className="adm-badge" title="Messages non lus">{stats.unread}</em>
               )}
@@ -748,6 +767,7 @@ function Dashboard() {
         {section === "recruiters" && (
           <AdminRecruiters recruiters={recruiters} loading={loading} onChange={setRecruiters} notify={setToast} />
         )}
+        {section === "requests" && <AdminRequests setToast={setToast} onCount={setPendingRequests} />}
         {section === "partners" && <AdminPartners organizations={recruiters.map((item) => ({ id: item.id, name: item.name }))} setToast={setToast} />}
         {section === "articles" && <AdminArticles setToast={setToast} />}
         {section === "survey" && <AdminSurvey setToast={setToast} />}

@@ -1,0 +1,29 @@
+/* Formulaire « Inscrire mon entreprise » de la page Recruteurs (champs : .pub-alert-field). */
+#inscription { scroll-margin-top: 90px; }
+.rreq-intro { color: var(--pub-muted); margin: 0 0 20px; }
+.rreq-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rreq-wide { grid-column: 1 / -1; }
+.rreq-form textarea { background: #fff; border: 1px solid var(--pub-border); border-radius: 10px; color: var(--pub-text); font: inherit; font-size: 15px; line-height: 1.5; padding: 12px; resize: vertical; width: 100%; }
+.rreq-form textarea:focus { border-color: var(--pub-navy-2); box-shadow: 0 0 0 3px rgba(15, 61, 128, .12); outline: none; }
+.rreq-plans { border: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; min-width: 0; padding: 0; }
+.rreq-plans legend { color: var(--pub-text); font-size: 13px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.rreq-plans label { align-items: flex-start; border: 1px solid var(--pub-border); border-radius: 10px; cursor: pointer; display: flex; gap: 10px; padding: 14px; }
+.rreq-plans label:has(input:checked) { border-color: var(--pub-navy-2); box-shadow: 0 0 0 3px rgba(15, 61, 128, .12); }
+.rreq-plans label:has(input:focus-visible) { outline: 2px solid var(--pub-navy-2); outline-offset: 2px; }
+.rreq-plans input, .rreq-consent input { accent-color: #0f3d80; flex-shrink: 0; height: 18px; margin: 2px 0 0; width: 18px; }
+.rreq-plans strong, .rreq-plans small { color: var(--pub-text); display: block; font-size: 15px; }
+.rreq-plans small { color: var(--pub-muted); font-size: 13px; margin-top: 2px; }
+.rreq-consent { align-items: flex-start; color: var(--pub-text); cursor: pointer; display: flex; font-size: 14px; gap: 10px; line-height: 1.5; }
+.rreq-trap { height: 1px; left: -9999px; overflow: hidden; position: absolute; width: 1px; }
+.rreq-done { align-items: center; display: flex; flex-direction: column; gap: 10px; padding: 20px 0; text-align: center; }
+.rreq-done svg { color: #17643a; }
+.rreq-done h3, .rreq-done p { color: var(--pub-text); margin: 0; }
+.rreq-done p { max-width: 52ch; }
+html[data-theme="dark"] .rreq-form :is(input:not([type="radio"], [type="checkbox"]), textarea) { background: #0d1930; border-color: #2c3f62; color: #e7edf7; }
+html[data-theme="dark"] .rreq-plans label { border-color: #2c3f62; }
+html[data-theme="dark"] .rreq-plans label:has(input:checked) { border-color: #6ea1ee; box-shadow: 0 0 0 3px rgba(110, 161, 238, .2); }
+html[data-theme="dark"] .rreq-done svg { color: #6fd19a; }
+@media (max-width: 680px) {
+  .rreq-form, .rreq-plans { grid-template-columns: minmax(0, 1fr); }
+}
+.rreq-done:focus { outline: none; }
